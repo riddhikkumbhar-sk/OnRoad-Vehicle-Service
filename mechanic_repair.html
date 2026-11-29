@@ -1,0 +1,2059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OnRoadAssist - Mechanic Repair Service</title>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <!-- Leaflet for Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.css" />
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:'Segoe UI',sans-serif; line-height:1.6; color:#333; background:#f8f9fa; min-height:100vh; }
+
+        /* ===== NAV ===== */
+        
+        .logo { font-size:1.8rem; font-weight:bold; color:white; display:flex; align-items:center; gap:0.5rem; text-decoration:none; }
+        .logo i { font-size:2rem; }
+
+        /* ===== LAYOUT ===== */
+        .main-container { max-width:1400px; margin:0 auto; padding:2rem; display:grid; grid-template-columns:1fr 1fr; gap:2rem; }
+        @media(max-width:1024px){ .main-container{ grid-template-columns:1fr; } }
+
+        /* ===== FORM SECTION ===== */
+        .repair-form-section { background:white; padding:2rem; border-radius:20px; box-shadow:0 8px 30px rgba(0,0,0,0.1); }
+        .section-title { font-size:2rem; color:#0066ff; margin-bottom:1.5rem; display:flex; align-items:center; gap:0.8rem; }
+        .section-title i { font-size:2.2rem; }
+        .form-subtitle { color:#666; margin-bottom:2rem; font-size:1.1rem; }
+        .repair-form { display:flex; flex-direction:column; gap:1.5rem; }
+        .form-group { display:flex; flex-direction:column; gap:0.5rem; }
+        .form-group label { font-weight:600; color:#333; display:flex; align-items:center; gap:0.5rem; }
+        .form-group label i { color:#0066ff; width:20px; }
+        .form-group input,.form-group select,.form-group textarea { padding:0.8rem 1rem; border:2px solid #e0e0e0; border-radius:10px; font-family:inherit; font-size:1rem; transition:all 0.3s ease; }
+        .form-group input:focus,.form-group select:focus,.form-group textarea:focus { outline:none; border-color:#0066ff; box-shadow:0 0 0 3px rgba(0,102,255,0.15); }
+        .form-row { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; }
+        @media(max-width:768px){ .form-row{ grid-template-columns:1fr; } }
+        .problem-details textarea { min-height:110px; resize:vertical; }
+
+        /* Urgency selector */
+        .urgency-selector { display:flex; gap:0.8rem; flex-wrap:wrap; }
+        .urgency-btn { flex:1; min-width:80px; padding:0.7rem 0.5rem; border:2px solid #e0e0e0; border-radius:10px; background:white; cursor:pointer; font-weight:600; font-size:0.85rem; text-align:center; transition:all 0.25s; }
+        .urgency-btn.low.selected { border-color:#28a745; background:#d4edda; color:#155724; }
+        .urgency-btn.medium.selected { border-color:#ffc107; background:#fff3cd; color:#856404; }
+        .urgency-btn.high.selected { border-color:#fd7e14; background:#ffe5d0; color:#6e3a00; }
+        .urgency-btn.critical.selected { border-color:#dc3545; background:#f8d7da; color:#721c24; }
+
+        /* Service type chips */
+        .repair-type-grid { display:flex; flex-wrap:wrap; gap:0.6rem; }
+        .repair-chip { display:flex; align-items:center; gap:0.4rem; padding:0.5rem 0.9rem; border:2px solid #e0e0e0; border-radius:20px; cursor:pointer; font-size:0.85rem; font-weight:500; background:white; transition:all 0.2s; user-select:none; }
+        .repair-chip input[type="checkbox"] { display:none; }
+        .repair-chip.checked { border-color:#0066ff; background:#e6f2ff; color:#004acc; }
+        .repair-chip i { font-size:0.9rem; color:#0066ff; }
+
+        /* Location picker */
+        .location-picker { border:2px dashed #0066ff; border-radius:10px; padding:1.5rem; background:#fffaf7; cursor:pointer; transition:all 0.3s; text-align:center; }
+        .location-picker:hover { background:#eef5ff; border-color:#004acc; }
+        .location-picker i { font-size:2.5rem; color:#0066ff; margin-bottom:1rem; }
+        .location-info { display:none; margin-top:1rem; padding:1rem; background:#f0f7ff; border-radius:8px; border-left:4px solid #0066ff; }
+        .location-info.active { display:block; }
+
+        /* ===== BUTTONS ===== */
+        .form-actions { display:flex; gap:1rem; margin-top:1rem; }
+        .btn { padding:0.8rem 2rem; border:none; border-radius:25px; cursor:pointer; font-weight:600; font-size:1rem; transition:all 0.3s; display:flex; align-items:center; justify-content:center; gap:0.5rem; }
+        .btn-primary { background:linear-gradient(135deg,#0066ff,#004acc); color:white; flex:1; }
+        .btn-primary:hover { transform:translateY(-2px); box-shadow:0 8px 20px rgba(0,102,255,0.3); }
+        .btn-secondary { background:#f8f9fa; color:#333; border:2px solid #e0e0e0; }
+        .btn-secondary:hover { background:#e9ecef; }
+        .btn-success { background:#28a745; color:white; }
+        .btn-success:hover { background:#218838; transform:translateY(-2px); }
+        .btn-danger { background:#dc3545; color:white; }
+        .btn-danger:hover { background:#c82333; transform:translateY(-2px); }
+        .btn-warning { background:#ffc107; color:#333; }
+        .btn-warning:hover { background:#e0a800; transform:translateY(-2px); }
+        .btn-info { background:#17a2b8; color:white; }
+        .btn-info:hover { background:#138496; transform:translateY(-2px); }
+        .btn:disabled { opacity:0.6; cursor:not-allowed; transform:none !important; box-shadow:none !important; }
+
+        /* ===== MAP SECTION ===== */
+        .map-section { background:white; padding:2rem; border-radius:20px; box-shadow:0 8px 30px rgba(0,0,0,0.1); display:flex; flex-direction:column; }
+        .map-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem; }
+        .map-container { flex:1; border-radius:15px; overflow:hidden; background:#e0e0e0; height:500px; min-height:500px; position:relative; z-index:1; }
+        #repairMap,#trackingMap { width:100%; height:500px; min-height:500px; background:#f0f0f0; }
+        .map-controls { position:absolute; top:10px; right:10px; z-index:1000; display:flex; flex-direction:column; gap:0.5rem; }
+        .map-controls button { background:white; border:none; padding:0.5rem; border-radius:5px; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.2); }
+
+        /* ===== SHOP CARDS ===== */
+        .nearby-shops { margin-top:1.5rem; }
+        .shops-list { max-height:320px; overflow-y:auto; display:flex; flex-direction:column; gap:1rem; }
+        .shop-card { background:#f8f9fa; padding:1rem; border-radius:10px; border-left:4px solid #0066ff; transition:all 0.3s; cursor:pointer; }
+        .shop-card:hover { background:#e9ecef; transform:translateX(5px); }
+        .shop-card.selected { background:#e6f2ff; border-left-color:#28a745; }
+        .shop-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem; }
+        .shop-name { font-weight:bold; color:#0066ff; font-size:1.05rem; }
+        .shop-distance { background:#0066ff; color:white; padding:0.3rem 0.8rem; border-radius:15px; font-size:0.9rem; }
+        .shop-details { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:0.5rem; margin-bottom:0.5rem; }
+        .shop-detail { display:flex; align-items:center; gap:0.5rem; font-size:0.9rem; color:#666; }
+        .shop-detail i { color:#0066ff; width:16px; }
+        .shop-services { display:flex; flex-wrap:wrap; gap:0.3rem; margin:0.5rem 0; }
+        .service-tag { background:#e6f2ff; color:#0066ff; padding:0.2rem 0.6rem; border-radius:12px; font-size:0.8rem; border:1px solid #cce5ff; }
+
+        /* ===== TABS ===== */
+        .request-tabs { display:flex; gap:1rem; margin:1rem auto 0; max-width:1400px; padding:0 2rem; border-bottom:2px solid #e0e0e0; padding-bottom:0.5rem; }
+        .tab { padding:0.5rem 1rem; cursor:pointer; font-weight:600; color:#666; transition:all 0.3s; border-radius:5px 5px 0 0; display:flex; align-items:center; gap:0.5rem; }
+        .tab.active { color:#0066ff; border-bottom:3px solid #0066ff; }
+
+        /* ===== ACTIVE REQUEST SECTION ===== */
+        .active-request-section { display:none; max-width:1400px; margin:0 auto; padding:2rem; }
+        .active-request-section.active { display:block; }
+        .request-card { background:white; padding:2rem; border-radius:20px; box-shadow:0 8px 30px rgba(0,0,0,0.1); border-left:4px solid #0066ff; margin-bottom:1.5rem; }
+        .request-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1.5rem; flex-wrap:wrap; gap:1rem; }
+        .request-id { font-weight:bold; color:#0066ff; font-size:1.1rem; background:#e6f2ff; padding:0.3rem 1rem; border-radius:20px; }
+        .status-badge { padding:0.5rem 1.2rem; border-radius:25px; font-size:0.9rem; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; }
+        .status-badge.pending { background:#fff3cd; color:#856404; }
+        .status-badge.accepted { background:#d1ecf1; color:#0c5460; }
+        .status-badge.assigned { background:#cce5ff; color:#004085; }
+        .status-badge.mechanic_accepted { background:#d4edda; color:#155724; }
+        .status-badge.on_the_way { background:#cce7ff; color:#004085; }
+        .status-badge.arrived { background:#d4edda; color:#155724; }
+        .status-badge.in_progress { background:#cce5ff; color:#004085; }
+        .status-badge.completed { background:#e2e3e5; color:#383d41; }
+        .status-badge.rejected { background:#f8d7da; color:#721c24; }
+        .status-badge.cancelled_by_customer,.status-badge.cancelled_by_admin { background:#f5c6cb; color:#721c24; }
+
+        /* Progress */
+        .job-progress { margin:2rem 0; padding:1.5rem; background:#f8f9fa; border-radius:15px; }
+        .progress-steps { display:flex; justify-content:space-between; position:relative; margin:2rem 0 1rem; }
+        .progress-steps::before { content:''; position:absolute; top:15px; left:0; right:0; height:4px; background:#e0e0e0; z-index:1; }
+        .progress-bar { position:absolute; top:15px; left:0; height:4px; background:#0066ff; z-index:2; transition:width 0.5s ease; }
+        .step { display:flex; flex-direction:column; align-items:center; z-index:3; background:#f8f9fa; padding:0 0.5rem; position:relative; }
+        .step-circle { width:34px; height:34px; border-radius:50%; background:#e0e0e0; display:flex; align-items:center; justify-content:center; font-weight:bold; margin-bottom:0.5rem; border:2px solid white; box-shadow:0 2px 5px rgba(0,0,0,0.1); transition:all 0.3s; }
+        .step.active .step-circle { background:#0066ff; color:white; transform:scale(1.1); box-shadow:0 0 15px rgba(0,102,255,0.5); }
+        .step.completed .step-circle { background:#28a745; color:white; }
+        .step-label { font-size:0.8rem; color:#666; font-weight:500; text-align:center; }
+        .step.active .step-label { color:#0066ff; font-weight:600; }
+        .step.completed .step-label { color:#28a745; }
+
+        /* Details grid */
+        .request-details { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:1rem; margin-bottom:1.5rem; background:#f8f9fa; padding:1.5rem; border-radius:15px; }
+        .detail-item { display:flex; align-items:center; gap:0.5rem; color:#666; }
+        .detail-item strong { color:#333; min-width:80px; }
+        .detail-item i { color:#0066ff; width:20px; }
+
+        /* Mechanic info card */
+        .mechanic-info-card { background:linear-gradient(135deg,#f8f9fa,#e9ecef); padding:1.5rem; border-radius:15px; margin-bottom:1.5rem; border-left:4px solid #28a745; box-shadow:0 4px 15px rgba(0,0,0,0.1); }
+        .mechanic-info-header { display:flex; align-items:center; gap:1rem; margin-bottom:1rem; }
+        .mechanic-avatar { width:60px; height:60px; background:#0066ff; border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:24px; font-weight:bold; }
+        .mechanic-details h3 { color:#0066ff; margin-bottom:0.3rem; }
+        .mechanic-details p { color:#666; display:flex; align-items:center; gap:0.5rem; margin-bottom:0.2rem; }
+        .mechanic-details i { color:#0066ff; width:16px; }
+
+        /* Tracking panel */
+        .tracking-panel { background:#f8f9fa; padding:1.5rem; border-radius:15px; margin:1.5rem 0; border:1px solid #e0e0e0; }
+        .tracking-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:1rem; margin:1.5rem 0; }
+        .tracking-stat { background:white; padding:1rem; border-radius:10px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,0.05); }
+        .tracking-stat h4 { color:#666; font-size:0.9rem; margin-bottom:0.5rem; }
+        .tracking-stat p { font-size:1.5rem; font-weight:bold; color:#0066ff; }
+        .tracking-row { display:flex; justify-content:space-between; margin-bottom:0.8rem; padding-bottom:0.8rem; border-bottom:1px solid #e0e0e0; }
+        .tracking-row:last-child { border-bottom:none; }
+        .tracking-legend { display:flex; gap:2rem; justify-content:center; padding:1rem; background:white; border-radius:10px; margin:1rem 0; flex-wrap:wrap; }
+        .legend-item { display:flex; align-items:center; gap:0.5rem; margin-right:1rem; }
+        .legend-dot { width:16px; height:16px; border-radius:50%; }
+        .legend-dot.mechanic { background:#0066ff; box-shadow:0 0 10px rgba(0,102,255,0.5); }
+        .legend-dot.customer { background:#28a745; box-shadow:0 0 10px rgba(40,167,69,0.5); }
+        .eta-panel { background:white; padding:1.5rem; border-radius:15px; box-shadow:0 4px 15px rgba(0,0,0,0.1); margin:1.5rem 0; border-left:4px solid #0066ff; }
+        .eta-panel h4 { color:#0066ff; margin-bottom:1rem; display:flex; align-items:center; gap:0.5rem; }
+        .eta-panel .eta-stats { display:flex; gap:2rem; font-size:1.2rem; flex-wrap:wrap; }
+
+        /* In-progress repair status block */
+        .repair-status-card { background:linear-gradient(135deg,#e6f2ff,#cce5ff); border:2px solid #0066ff; border-radius:15px; padding:1.5rem; margin:1rem 0; }
+        .repair-status-card h4 { color:#0066ff; margin-bottom:1rem; display:flex; align-items:center; gap:0.5rem; }
+        .repair-items { display:flex; flex-direction:column; gap:0.6rem; }
+        .repair-item { display:flex; justify-content:space-between; align-items:center; background:white; padding:0.8rem 1rem; border-radius:8px; }
+        .repair-item-name { font-weight:600; color:#333; }
+        .repair-item-status { padding:0.25rem 0.75rem; border-radius:12px; font-size:0.8rem; font-weight:600; }
+        .repair-item-status.pending { background:#fff3cd; color:#856404; }
+        .repair-item-status.in_progress { background:#cce7ff; color:#004085; }
+        .repair-item-status.done { background:#d4edda; color:#155724; }
+
+        /* Cancelled banners */
+        .cancelled-banner { padding:1rem 1.5rem; border-radius:12px; margin-bottom:1rem; display:flex; align-items:center; gap:1rem; font-weight:600; }
+        .cancelled-banner.by-customer { background:#fff3cd; border:2px solid #ffc107; color:#856404; }
+        .cancelled-banner.by-admin { background:#f8d7da; border:2px solid #dc3545; color:#721c24; }
+
+        /* Toast */
+        .toast { position:fixed; top:100px; right:20px; background:white; padding:1rem 1.5rem; border-radius:10px; box-shadow:0 5px 20px rgba(0,0,0,0.15); display:flex; align-items:center; gap:1rem; z-index:9999; transform:translateX(150%); transition:transform 0.3s ease; min-width:300px; }
+        .toast.show { transform:translateX(0); }
+        .toast i { font-size:1.5rem; }
+        .toast.success i { color:#28a745; }
+        .toast.error i { color:#dc3545; }
+        .toast.info i { color:#0066ff; }
+        .toast.warning i { color:#ffc107; }
+
+        /* Loading */
+        .loading-overlay { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); display:none; align-items:center; justify-content:center; z-index:9998; flex-direction:column; gap:1rem; }
+        .loading-overlay.active { display:flex; }
+        .spinner { width:60px; height:60px; border:5px solid rgba(255,255,255,0.3); border-radius:50%; border-top-color:#0066ff; animation:spin 1s linear infinite; }
+        .loading-text { color:white; font-size:1rem; font-weight:500; }
+        @keyframes spin { to{ transform:rotate(360deg); } }
+        @keyframes pulse-ring { 0%{ transform:scale(0.8); opacity:0.8; } 80%{ transform:scale(2.2); opacity:0; } 100%{ transform:scale(2.2); opacity:0; } }
+
+        /* Review modal */
+        .review-modal-overlay { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); display:none; align-items:center; justify-content:center; z-index:3000; }
+        .review-modal-overlay.active { display:flex; }
+        .review-modal { background:white; border-radius:20px; padding:2rem; width:90%; max-width:520px; box-shadow:0 20px 60px rgba(0,0,0,0.3); animation:slideUpModal 0.3s ease; }
+        @keyframes slideUpModal { from{ transform:translateY(40px); opacity:0; } to{ transform:translateY(0); opacity:1; } }
+        .review-modal-header { text-align:center; margin-bottom:1.5rem; }
+        .review-modal-header .success-icon { width:70px; height:70px; background:linear-gradient(135deg,#28a745,#20c997); border-radius:50%; display:flex; align-items:center; justify-content:center; margin:0 auto 1rem; font-size:2rem; color:white; }
+        .review-modal-header h2 { color:#333; font-size:1.5rem; margin-bottom:0.3rem; }
+        .review-modal-header p { color:#666; font-size:0.95rem; }
+        .review-section { margin-bottom:1.5rem; }
+        .review-section label { font-weight:600; color:#333; display:block; margin-bottom:0.8rem; font-size:0.95rem; }
+        .star-rating { display:flex; gap:0.5rem; justify-content:center; margin-bottom:0.5rem; }
+        .star-rating .star { font-size:2.2rem; cursor:pointer; color:#ddd; transition:all 0.2s; line-height:1; }
+        .star-rating .star:hover,.star-rating .star.active { color:#ffc107; transform:scale(1.15); }
+        .review-rating-label { text-align:center; color:#666; font-size:0.85rem; min-height:1.2em; }
+        .review-textarea { width:100%; padding:0.8rem 1rem; border:2px solid #e0e0e0; border-radius:10px; font-family:inherit; font-size:0.95rem; resize:vertical; min-height:80px; transition:border-color 0.2s; }
+        .review-textarea:focus { outline:none; border-color:#0066ff; box-shadow:0 0 0 3px rgba(0,102,255,0.15); }
+        .review-divider { border:none; border-top:1px solid #e0e0e0; margin:1rem 0; }
+        .review-actions { display:flex; gap:1rem; }
+        .review-actions .btn { flex:1; justify-content:center; }
+        .review-skip { background:#f8f9fa; color:#666; border:2px solid #e0e0e0; }
+        .review-submit { background:linear-gradient(135deg,#0066ff,#004acc); color:white; border:none; }
+        .review-submit:hover { opacity:0.9; transform:translateY(-1px); }
+        .completed-review-banner { background:linear-gradient(135deg,#e8f5e9,#f1f8f4); border:2px solid #28a745; border-radius:12px; padding:1.2rem 1.5rem; margin-top:1rem; display:flex; align-items:center; gap:1rem; }
+        .completed-review-banner i { color:#28a745; font-size:1.5rem; }
+        .completed-review-banner .review-stars { color:#ffc107; letter-spacing:2px; }
+
+        /* Validation */
+        .required::after { content:" *"; color:#dc3545; }
+        .error-message { color:#dc3545; font-size:0.85rem; margin-top:0.25rem; }
+        .error { border-color:#dc3545 !important; }
+
+        /* Status action buttons */
+        .status-actions { display:flex; gap:1rem; margin-top:1rem; flex-wrap:wrap; }
+
+        /* Mobile */
+        @media(max-width:768px){
+            nav{ padding:1rem; }
+            .nav-links{ display:none; position:absolute; top:70px; left:0; right:0; background:linear-gradient(135deg,#0066ff,#004acc); flex-direction:column; padding:1rem 2rem; gap:0.5rem; }
+            .nav-links.open{ display:flex; }
+            .hamburger{ display:flex; }
+            .main-container{ padding:1rem; gap:1rem; }
+            .repair-form-section,.map-section{ padding:1.5rem; }
+            .section-title{ font-size:1.6rem; }
+            .btn{ padding:0.7rem 1.5rem; font-size:0.9rem; }
+            .form-actions{ flex-direction:column; }
+            .status-actions{ flex-direction:column; }
+            .progress-steps{ flex-wrap:wrap; gap:1rem; }
+            .step{ width:45%; }
+            .progress-steps::before,.progress-bar{ display:none; }
+            .request-tabs{ flex-wrap:wrap; padding:0 1rem; }
+        }
+        @media(max-width:480px){
+            .auth-buttons{ flex-direction:column; gap:0.5rem; }
+            .step{ width:100%; }
+            .urgency-selector{ flex-direction:column; }
+        }
+
+        /* ===== NAV / HEADER ===== */
+        nav { background:linear-gradient(135deg,#0066ff 0%,#004acc 100%); padding:1rem 2rem; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:1000; box-shadow:0 4px 12px rgba(0,102,255,0.2); flex-wrap:wrap; gap:0.5rem; }
+        .logo { color:white; font-size:1.4rem; font-weight:800; text-decoration:none; display:flex; align-items:center; gap:0.5rem; }
+        .logo span { color:white; }
+        .nav-links { display:flex; list-style:none; gap:1.2rem; margin:0; padding:0; }
+        .nav-links a { color:white; text-decoration:none; font-weight:500; transition:all 0.3s; padding:0.4rem 0.8rem; border-radius:5px; font-size:0.9rem; }
+        .nav-links a:hover, .nav-links a.active { background:rgba(255,255,255,0.2); }
+        .auth-buttons { display:flex; gap:0.8rem; align-items:center; }
+        .btn-login  { padding:0.55rem 1.1rem; border:2px solid white; border-radius:25px; cursor:pointer; font-weight:600; background:transparent; color:white; transition:all 0.3s; font-size:0.88rem; }
+        .btn-login:hover  { background:white; color:#0066ff; }
+        .btn-signup { padding:0.55rem 1.1rem; border:none; border-radius:25px; cursor:pointer; font-weight:600; background:white; color:#0066ff; transition:all 0.3s; font-size:0.88rem; }
+        .btn-signup:hover { background:#f0f0f0; }
+        .hamburger { display:none; flex-direction:column; cursor:pointer; gap:5px; padding:4px; }
+        .hamburger span { width:25px; height:3px; background:white; border-radius:2px; transition:all 0.3s; display:block; }
+        .hamburger.mob-open span:nth-child(1) { transform:translateY(8px) rotate(45deg); }
+        .hamburger.mob-open span:nth-child(2) { opacity:0; }
+        .hamburger.mob-open span:nth-child(3) { transform:translateY(-8px) rotate(-45deg); }
+        #profileContainer { position:relative; align-items:center; }
+        #profileDropdown { display:none; position:absolute; top:calc(100% + 10px); right:0; width:280px; background:#fff; border-radius:14px; box-shadow:0 8px 32px rgba(0,0,0,0.18); border:1px solid #e8e8e8; z-index:9999; overflow:hidden; }
+        @media (max-width:900px) {
+            nav { padding:0.8rem 1rem; }
+            .nav-links { display:none; flex-direction:column; width:100%; order:4; background:rgba(0,0,0,0.18); border-radius:8px; padding:0.4rem 0; }
+            .nav-links.mob-open { display:flex; }
+            .nav-links li { width:100%; }
+            .nav-links a { display:block; padding:0.6rem 1rem; border-radius:0; font-size:0.9rem; }
+            .auth-buttons { display:none; }
+            .auth-buttons.mob-open { display:flex; width:100%; order:5; flex-direction:column; padding:0.4rem 0 0; gap:0.4rem; }
+            .auth-buttons.mob-open button { width:100%; }
+            .hamburger { display:flex !important; }
+            #profileContainer { display:none; }
+            #profileContainer.logged-in { display:flex !important; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ===== NAVIGATION ===== -->
+<nav>
+        <a href="index.html" class="logo">
+            <i class="fas fa-car"></i>
+            <span>OnRoadAssist</span>
+        </a>
+        <ul class="nav-links" id="navLinks">
+
+        <li><a href="index.html"><i class="fas fa-home"></i> Home</a></li>
+        <li><a href="towing.html"><i class="fas fa-truck-tow"></i> Towing</a></li>
+        <li><a href="mechanic_repair.html" class="active"><i class="fas fa-wrench"></i> Repair</a></li>
+        <li><a href="fuel_service.html"><i class="fas fa-gas-pump"></i> Fuel</a></li>
+        <li><a href="battery_service.html"><i class="fas fa-battery-full"></i> Battery</a></li>
+        <li><a href="tyre_replacement.html"><i class="fas fa-circle-dot"></i> Tyre</a></li>
+        <li><a href="AC_Electrical_issue.html"><i class="fas fa-bolt"></i> AC & Electrical</a></li>
+        </ul>
+        <div class="auth-buttons" id="authButtons">
+            <button class="btn-login"  onclick="window.location.href='login.html'">Login</button>
+            <button class="btn-signup" onclick="window.location.href='login.html'">Sign Up</button>
+        </div>
+
+        <div id="profileContainer" style="display:none; position:relative; align-items:center;">
+            <div onclick="toggleProfileDropdown()" style="width:40px;height:40px;border-radius:50%;overflow:hidden;cursor:pointer;border:2px solid white;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" alt="Profile" id="profileImage" style="width:100%;height:100%;object-fit:cover;">
+            </div>
+            <div id="profileDropdown">
+                <div style="display:flex;align-items:center;gap:0.8rem;padding:1.1rem 1rem 1rem;background:#f8f9ff;border-bottom:1px solid #eee;">
+                    <div style="width:52px;height:52px;border-radius:50%;overflow:hidden;border:2px solid #0066ff;flex-shrink:0;">
+                        <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" id="dropdownProfileImage" style="width:100%;height:100%;object-fit:cover;">
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <div id="userName" style="font-weight:700;font-size:0.95rem;color:#1a1a2e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</div>
+                        <div style="display:inline-block;margin-top:3px;background:#e8f0ff;color:#0066ff;font-size:0.7rem;font-weight:600;padding:2px 8px;border-radius:10px;">Customer</div>
+                    </div>
+                </div>
+                <div style="padding:0.8rem 1rem 0.4rem;">
+                    <div style="display:flex;align-items:flex-start;gap:0.6rem;padding:0.5rem 0;border-bottom:1px solid #f5f5f5;">
+                        <span style="font-size:1rem;margin-top:1px;">📧</span>
+                        <div>
+                            <div style="font-size:0.72rem;color:#999;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Email</div>
+                            <div id="userEmail" style="font-size:0.88rem;color:#333;word-break:break-all;">—</div>
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:flex-start;gap:0.6rem;padding:0.5rem 0;border-bottom:1px solid #f5f5f5;">
+                        <span style="font-size:1rem;margin-top:1px;">📱</span>
+                        <div>
+                            <div style="font-size:0.72rem;color:#999;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Phone</div>
+                            <div id="userPhone" style="font-size:0.88rem;color:#333;">—</div>
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:flex-start;gap:0.6rem;padding:0.5rem 0;">
+                        <span style="font-size:1rem;margin-top:1px;">📍</span>
+                        <div>
+                            <div style="font-size:0.72rem;color:#999;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Location</div>
+                            <div id="userLocation" style="font-size:0.88rem;color:#333;">—</div>
+                        </div>
+                    </div>
+                </div>
+                <div style="padding:0.5rem 1rem 1rem;">
+                    <button onclick="logout()" style="width:100%;padding:0.65rem;background:#fff0f0;color:#d32f2f;border:1.5px solid #ffcdd2;border-radius:8px;font-weight:700;font-size:0.88rem;cursor:pointer;font-family:inherit;">
+                        🚪 Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="hamburger" id="hamburger" onclick="toggleMenu()">
+            <span></span><span></span><span></span>
+        </div>
+    </nav>
+
+<!-- ===== TABS ===== -->
+<div class="request-tabs">
+    <div class="tab active" onclick="switchTab('new-request')" id="tab-new-request">
+        <i class="fas fa-plus-circle"></i> New Repair Request
+    </div>
+    <div class="tab" onclick="switchTab('active-request')" id="tab-active-request">
+        <i class="fas fa-wrench"></i> My Active Request
+    </div>
+</div>
+
+<!-- ===== NEW REQUEST CONTAINER ===== -->
+<div class="main-container" id="new-request-container">
+
+    <!-- Form Section -->
+    <section class="repair-form-section">
+        <h1 class="section-title">
+            <i class="fas fa-wrench"></i>
+            Request Mechanic Repair
+        </h1>
+        <p class="form-subtitle">
+            Fill in your details and our verified mechanics will reach you on-site for repair. No towing needed!
+        </p>
+
+        <form id="repairForm" class="repair-form">
+
+            <!-- Personal Info -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="customerName" class="required"><i class="fas fa-user"></i> Full Name</label>
+                    <input type="text" id="customerName" placeholder="Your full name" required>
+                </div>
+                <div class="form-group">
+                    <label for="customerPhone" class="required"><i class="fas fa-phone"></i> Phone Number</label>
+                    <input type="tel" id="customerPhone" placeholder="+91 9876543210" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="customerEmail"><i class="fas fa-envelope"></i> Email Address</label>
+                <input type="email" id="customerEmail" placeholder="you@example.com">
+            </div>
+
+            <!-- Vehicle Info -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="vehicleType" class="required"><i class="fas fa-car"></i> Vehicle Type</label>
+                    <select id="vehicleType" required>
+                        <option value="">Select Vehicle Type</option>
+                        <option value="car">Car / SUV</option>
+                        <option value="bike">Motorcycle</option>
+                        <option value="scooter">Scooter</option>
+                        <option value="truck">Truck</option>
+                        <option value="van">Van</option>
+                        <option value="bus">Bus</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="vehicleNumber" class="required"><i class="fas fa-tag"></i> Vehicle Number</label>
+                    <input type="text" id="vehicleNumber" placeholder="MH 12 AB 1234" required>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="vehicleBrand"><i class="fas fa-car-side"></i> Vehicle Brand</label>
+                    <input type="text" id="vehicleBrand" placeholder="e.g. Maruti, Hyundai, Honda">
+                </div>
+                <div class="form-group">
+                    <label for="vehicleModel"><i class="fas fa-car-alt"></i> Vehicle Model</label>
+                    <input type="text" id="vehicleModel" placeholder="e.g. Swift, i20, City">
+                </div>
+            </div>
+
+            <!-- Repair Type Selection -->
+            <div class="form-group">
+                <label class="required"><i class="fas fa-tools"></i> Type of Repair Needed</label>
+                <div class="repair-type-grid" id="repairTypeGrid">
+                    <label class="repair-chip" data-value="engine"><input type="checkbox" value="engine"><i class="fas fa-cog"></i> Engine Issue</label>
+                    <label class="repair-chip" data-value="battery"><input type="checkbox" value="battery"><i class="fas fa-battery-quarter"></i> Battery Dead</label>
+                    <label class="repair-chip" data-value="tyre"><input type="checkbox" value="tyre"><i class="fas fa-circle"></i> Flat Tyre</label>
+                    <label class="repair-chip" data-value="brakes"><input type="checkbox" value="brakes"><i class="fas fa-stop-circle"></i> Brake Issue</label>
+                    <label class="repair-chip" data-value="overheating"><input type="checkbox" value="overheating"><i class="fas fa-thermometer-full"></i> Overheating</label>
+                    <label class="repair-chip" data-value="fuel"><input type="checkbox" value="fuel"><i class="fas fa-gas-pump"></i> Out of Fuel</label>
+                    <label class="repair-chip" data-value="electrical"><input type="checkbox" value="electrical"><i class="fas fa-bolt"></i> Electrical</label>
+                    <label class="repair-chip" data-value="ac_repair"><input type="checkbox" value="ac_repair"><i class="fas fa-snowflake"></i> AC Issue</label>
+                    <label class="repair-chip" data-value="transmission"><input type="checkbox" value="transmission"><i class="fas fa-random"></i> Transmission</label>
+                    <label class="repair-chip" data-value="other"><input type="checkbox" value="other"><i class="fas fa-question-circle"></i> Other</label>
+                </div>
+                <div id="repairTypeError" class="error-message" style="display:none;">Please select at least one repair type.</div>
+            </div>
+
+            <!-- Urgency -->
+            <div class="form-group">
+                <label class="required"><i class="fas fa-exclamation-triangle"></i> Urgency Level</label>
+                <div class="urgency-selector" id="urgencySelector">
+                    <button type="button" class="urgency-btn low" onclick="selectUrgency('low')">🟢 Low<br><small>Can wait</small></button>
+                    <button type="button" class="urgency-btn medium" onclick="selectUrgency('medium')">🟡 Medium<br><small>Need help soon</small></button>
+                    <button type="button" class="urgency-btn high" onclick="selectUrgency('high')">🟠 High<br><small>Stranded</small></button>
+                    <button type="button" class="urgency-btn critical" onclick="selectUrgency('critical')">🔴 Critical<br><small>Emergency!</small></button>
+                </div>
+                <input type="hidden" id="urgencyLevel" value="">
+                <div id="urgencyError" class="error-message" style="display:none;">Please select an urgency level.</div>
+            </div>
+
+            <!-- Problem Description -->
+            <div class="form-group problem-details">
+                <label for="problemDescription" class="required"><i class="fas fa-clipboard-list"></i> Describe the Problem</label>
+                <textarea id="problemDescription" placeholder="Describe what happened, any warning lights, strange sounds, when it started..." required></textarea>
+            </div>
+
+            <!-- Current Location -->
+            <div class="form-group">
+                <label class="required"><i class="fas fa-location-dot"></i> Your Current Location</label>
+                <div class="location-picker" id="locationPicker" onclick="getCurrentLocation()">
+                    <i class="fas fa-map-marker-alt"></i>
+                    <h3>Click to Detect Your Location</h3>
+                    <p>We'll find the nearest mechanics to you</p>
+                </div>
+                <div class="location-info" id="locationInfo">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Latitude</label>
+                            <input type="text" id="latitude" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label>Longitude</label>
+                            <input type="text" id="longitude" readonly>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Address</label>
+                        <input type="text" id="address" readonly>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Additional Notes -->
+            <div class="form-group">
+                <label for="additionalNotes"><i class="fas fa-sticky-note"></i> Additional Notes</label>
+                <textarea id="additionalNotes" placeholder="Any special instructions, access issues, landmark info..."></textarea>
+            </div>
+
+            <!-- Form Actions -->
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="resetForm()">
+                    <i class="fas fa-redo"></i> Reset
+                </button>
+                <button type="submit" class="btn btn-primary" id="submitBtn">
+                    <i class="fas fa-paper-plane"></i> Request Repair Service
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <!-- Map & Nearby Shops -->
+    <section class="map-section">
+        <div class="map-header">
+            <h2 class="section-title">
+                <i class="fas fa-map"></i> Nearby Service Centers
+            </h2>
+            <div style="position:relative;">
+                <button onclick="getCurrentLocation()" style="background:#0066ff;color:white;border:none;padding:0.5rem 1rem;border-radius:8px;cursor:pointer;margin-right:0.5rem;" title="Find Near Me">
+                    <i class="fas fa-location-arrow"></i>
+                </button>
+                <button onclick="refreshNearbyShops()" style="background:#f8f9fa;border:1px solid #ccc;padding:0.5rem 1rem;border-radius:8px;cursor:pointer;" title="Refresh">
+                    <i class="fas fa-sync-alt"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="map-container">
+            <div id="repairMap"></div>
+        </div>
+
+        <div class="nearby-shops">
+            <h3 style="margin-bottom:1rem;color:#333;"><i class="fas fa-store"></i> Select a Service Center</h3>
+            <div class="shops-list" id="shopsList">
+                <div style="text-align:center;padding:2rem;color:#666;">
+                    <i class="fas fa-map-marker-alt" style="font-size:2rem;margin-bottom:1rem;color:#0066ff;"></i>
+                    <p>Click "Find Near Me" to see nearby service centers</p>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- ===== ACTIVE REQUEST SECTION ===== -->
+<div class="active-request-section" id="active-request-container">
+    <h1 class="section-title">
+        <i class="fas fa-wrench"></i> Your Active Repair Request
+    </h1>
+    <div id="activeRequestContent"><!-- populated by JS --></div>
+</div>
+
+<!-- ===== TOAST ===== -->
+<div class="toast" id="toast">
+    <i class="fas fa-check-circle"></i>
+    <div>
+        <strong id="toastTitle">Success!</strong>
+        <p id="toastMessage"></p>
+    </div>
+</div>
+
+<!-- ===== REVIEW MODAL ===== -->
+<div class="review-modal-overlay" id="reviewModalOverlay">
+    <div class="review-modal">
+        <div class="review-modal-header">
+            <div class="success-icon"><i class="fas fa-check"></i></div>
+            <h2>Repair Completed! 🎉</h2>
+            <p>How was your experience? Your feedback helps us improve.</p>
+        </div>
+        <div class="review-section">
+            <label><i class="fas fa-store" style="color:#0066ff;"></i> Rate the Service Center</label>
+            <div class="star-rating" id="shopStarRating">
+                <span class="star" data-value="1">★</span><span class="star" data-value="2">★</span>
+                <span class="star" data-value="3">★</span><span class="star" data-value="4">★</span>
+                <span class="star" data-value="5">★</span>
+            </div>
+            <div class="review-rating-label" id="shopRatingLabel">Tap to rate</div>
+        </div>
+        <hr class="review-divider">
+        <div class="review-section" id="mechanicRatingSection">
+            <label><i class="fas fa-user-cog" style="color:#0066ff;"></i> Rate the Mechanic (<span id="reviewMechanicName">Mechanic</span>)</label>
+            <div class="star-rating" id="mechanicStarRating">
+                <span class="star" data-value="1">★</span><span class="star" data-value="2">★</span>
+                <span class="star" data-value="3">★</span><span class="star" data-value="4">★</span>
+                <span class="star" data-value="5">★</span>
+            </div>
+            <div class="review-rating-label" id="mechanicRatingLabel">Tap to rate</div>
+        </div>
+        <hr class="review-divider">
+        <div class="review-section">
+            <label><i class="fas fa-comment-dots" style="color:#0066ff;"></i> Leave a Comment (optional)</label>
+            <textarea class="review-textarea" id="reviewComment" placeholder="Tell us about your repair experience..."></textarea>
+        </div>
+        <div class="review-actions">
+            <button class="btn review-skip" onclick="skipReview()"><i class="fas fa-times"></i> Skip</button>
+            <button class="btn review-submit" onclick="submitReview()"><i class="fas fa-paper-plane"></i> Submit Review</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== LOADING OVERLAY ===== -->
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner"></div>
+    <div class="loading-text" id="loadingText">Loading...</div>
+</div>
+
+<!-- ===== SCRIPTS ===== -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.js"></script>
+<script>
+// =====================================================
+// FIREBASE INIT
+// =====================================================
+const firebaseConfig = {
+    apiKey: "AIzaSyCPs_NSfQvk7AkHXBqHlHxLN2L8tMQCmnM",
+    authDomain: "onroadassest.firebaseapp.com",
+    databaseURL: "https://onroadassest-default-rtdb.firebaseio.com",
+    projectId: "onroadassest",
+    storageBucket: "onroadassest.firebasestorage.app",
+    messagingSenderId: "894270726321",
+    appId: "1:894270726321:web:39ed2c38dd69449f6d0290"
+};
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+const auth     = firebase.auth();
+const database = firebase.database();
+
+// =====================================================
+// GLOBALS
+// =====================================================
+let currentUser              = null;
+let repairMap                = null;
+let trackingMap              = null;
+let userMarker               = null;
+let shopMarkers              = [];
+let currentLocation          = null;
+let selectedShop             = null;
+let watchPositionId          = null;
+let currentRequestId         = null;
+let nearbyShops              = [];
+let activeRequest            = null;
+let selectedUrgency          = '';
+let selectedRepairTypes      = [];
+
+// Tracking
+let activeRequestListener    = null;
+let mechanicLocationListener = null;
+let mechanicStatusListener   = null;
+let mechanicMarker           = null;
+let customerMarker           = null;
+let routingControl           = null;
+let notificationSent         = { on_the_way:false, arrived:false, completed:false };
+let lastStatus               = null;
+let lastMechanicLocation     = null;
+let isTrackingMapInitialized = false;
+let firstRouteCalculated     = false;
+let lastRouteUpdate          = 0;
+const ROUTE_UPDATE_THROTTLE  = 4000;
+const ROUTE_DIST_THRESHOLD   = 200;
+let lastMechanicLocationForDistance = null;
+
+// Progress
+const STATUS_ORDER = {
+    pending:0, accepted:1, assigned:2, mechanic_accepted:3,
+    on_the_way:4, arrived:5, in_progress:5, completed:6
+};
+const STATUS_LABELS = ['Pending','Accepted','Assigned','Mech. Accepted','On The Way','Arrived/Working','Completed'];
+
+// =====================================================
+// DOM REFS
+// =====================================================
+const repairForm              = document.getElementById('repairForm');
+const locationPicker          = document.getElementById('locationPicker');
+const locationInfo            = document.getElementById('locationInfo');
+const shopsList               = document.getElementById('shopsList');
+const toast                   = document.getElementById('toast');
+const loadingOverlay          = document.getElementById('loadingOverlay');
+const newRequestContainer     = document.getElementById('new-request-container');
+const activeRequestContainer  = document.getElementById('active-request-container');
+const activeRequestContent    = document.getElementById('activeRequestContent');
+const tabNew                  = document.getElementById('tab-new-request');
+const tabActive               = document.getElementById('tab-active-request');
+
+// =====================================================
+// INIT
+// =====================================================
+document.addEventListener('DOMContentLoaded', () => {
+    setupRepairChips();
+    repairForm.addEventListener('submit', e => { e.preventDefault(); submitRepairRequest(); });
+    toast.addEventListener('click', hideToast);
+    checkAuthState();
+    setTimeout(() => { if (navigator.geolocation) getCurrentLocation(); }, 800);
+});
+
+function setupRepairChips() {
+    document.querySelectorAll('.repair-chip').forEach(chip => {
+        // Use mousedown + preventDefault to avoid the double-fire from label→checkbox
+        chip.addEventListener('mousedown', function(e) {
+            e.preventDefault();
+        });
+        chip.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const cb = this.querySelector('input[type="checkbox"]');
+            cb.checked = !cb.checked;
+            this.classList.toggle('checked', cb.checked);
+            syncRepairTypes();
+            document.getElementById('repairTypeError').style.display = 'none';
+        });
+    });
+}
+
+function syncRepairTypes() {
+    selectedRepairTypes = Array.from(document.querySelectorAll('.repair-chip.checked'))
+        .map(c => c.dataset.value);
+}
+
+function selectUrgency(level) {
+    selectedUrgency = level;
+    document.getElementById('urgencyLevel').value = level;
+    document.querySelectorAll('.urgency-btn').forEach(b => b.classList.remove('selected'));
+    document.querySelector(`.urgency-btn.${level}`).classList.add('selected');
+    document.getElementById('urgencyError').style.display = 'none';
+}
+
+// =====================================================
+// AUTH
+// =====================================================
+function checkAuthState() {
+    auth.onAuthStateChanged(user => {
+        cleanupListeners();
+        currentUser = user;
+        if (user) {
+            loadUserProfile(user.uid);
+            checkActiveRequest();
+            document.querySelector('.btn-login').style.display  = 'none';
+            document.querySelector('.btn-signup').style.display = 'none';
+        } else {
+            window.location.href = 'login.html';
+        }
+    });
+}
+
+function loadUserProfile(uid) {
+    database.ref('users/' + uid).once('value').then(s => {
+        const d = s.val() || {};
+        if (d.name)  document.getElementById('customerName').value  = d.name;
+        if (d.phone) document.getElementById('customerPhone').value = d.phone;
+        if (d.email) document.getElementById('customerEmail').value = d.email;
+    });
+}
+
+// =====================================================
+// CHECK ACTIVE REQUEST
+// =====================================================
+function checkActiveRequest() {
+    if (!currentUser) return;
+    database.ref('customer_requests').orderByChild('userId').equalTo(currentUser.uid).once('value')
+        .then(snap => {
+            if (!snap.exists()) return;
+            let found = null;
+            snap.forEach(child => {
+                const r = child.val();
+                if (r.serviceType === 'repair' &&
+                    r.status !== 'completed' && r.status !== 'rejected' &&
+                    r.status !== 'cancelled_by_customer' && r.status !== 'cancelled_by_admin') {
+                    if (!found || r.timestamp > found.timestamp) {
+                        found = { ...r, id: child.key };
+                    }
+                }
+            });
+            if (found) {
+                activeRequest    = found;
+                currentRequestId = found.id;
+                currentLocation  = found.latitude ? { latitude: found.latitude, longitude: found.longitude } : currentLocation;
+                switchTab('active-request');
+                renderActiveRequest();
+                monitorRequestStatus(currentRequestId);
+                showToast('info', 'Active Request Found', 'You have an ongoing repair request.');
+            }
+        });
+}
+
+// =====================================================
+// TABS
+// =====================================================
+function switchTab(tabName) {
+    if (tabName === 'new-request') {
+        newRequestContainer.style.display = 'grid';
+        activeRequestContainer.classList.remove('active');
+        tabNew.classList.add('active');
+        tabActive.classList.remove('active');
+        setTimeout(() => { if (repairMap) repairMap.invalidateSize({ animate:true }); }, 100);
+    } else {
+        newRequestContainer.style.display = 'none';
+        activeRequestContainer.classList.add('active');
+        tabActive.classList.add('active');
+        tabNew.classList.remove('active');
+        if (activeRequest) {
+            renderActiveRequest();
+            setTimeout(() => {
+                initTrackingMap();
+                if (trackingMap) trackingMap.invalidateSize({ animate:true });
+            }, 500);
+        } else {
+            activeRequestContent.innerHTML = `
+                <div style="text-align:center;padding:3rem;background:white;border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,0.1);">
+                    <i class="fas fa-inbox" style="font-size:4rem;margin-bottom:1rem;color:#0066ff;"></i>
+                    <h2>No Active Repair Request</h2>
+                    <p style="color:#666;margin-bottom:1.5rem;">You don't have any active repair requests at the moment.</p>
+                    <button class="btn btn-primary" onclick="switchTab('new-request')">
+                        <i class="fas fa-plus-circle"></i> Create New Request
+                    </button>
+                </div>`;
+        }
+    }
+}
+
+// =====================================================
+// MAP INIT
+// =====================================================
+function initRepairMap() {
+    const el = document.getElementById('repairMap');
+    if (!el) return;
+    if (repairMap) { repairMap.remove(); repairMap = null; }
+    repairMap = L.map('repairMap', {
+        center: [20.5937, 78.9629], zoom: 5,
+        fadeAnimation: true,
+        zoomAnimation: true,
+        markerZoomAnimation: true,
+        inertia: true,
+        inertiaDeceleration: 3000,
+        zoomSnap: 0.5,
+        wheelDebounceTime: 60,
+        tap: false
+    });
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        subdomains: 'abcd',
+        maxZoom: 20,
+        keepBuffer: 4,
+        updateWhenIdle: false,
+        updateWhenZooming: false
+    }).addTo(repairMap);
+    L.control.scale().addTo(repairMap);
+}
+
+// =====================================================
+// GEOLOCATION
+// =====================================================
+function getCurrentLocation() {
+    showLoading('Getting your location...');
+    if (!navigator.geolocation) { getLocationByIP(); return; }
+    let resolved = false;
+
+    const tryHigh = () => new Promise((res, rej) =>
+        navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy:true, timeout:8000, maximumAge:0 }));
+    const tryLow  = () => new Promise((res, rej) =>
+        navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy:false, timeout:6000, maximumAge:30000 }));
+
+    const handlePos = async (pos) => {
+        if (resolved) return;
+        resolved = true;
+        const lat = pos.coords.latitude, lng = pos.coords.longitude, acc = pos.coords.accuracy;
+        currentLocation = { latitude:lat, longitude:lng, accuracy:acc, timestamp:Date.now() };
+        document.getElementById('latitude').value  = lat.toFixed(6);
+        document.getElementById('longitude').value = lng.toFixed(6);
+        try {
+            document.getElementById('address').value = await getAddressFromCoords(lat, lng);
+        } catch {
+            document.getElementById('address').value = `Lat:${lat.toFixed(6)}, Lng:${lng.toFixed(6)}`;
+        }
+        locationInfo.classList.add('active');
+        locationPicker.innerHTML = `
+            <i class="fas fa-check-circle" style="color:#28a745;"></i>
+            <h3>Location Detected!</h3>
+            <p>Accuracy: ${Math.round(acc)} meters</p>
+            <small>Click to update location</small>`;
+        updateUserMarker(lat, lng);
+        loadNearbyShops(lat, lng);
+        hideLoading();
+    };
+
+    const handleErr = async () => {
+        if (resolved) return;
+        try { await handlePos(await tryLow()); }
+        catch { if (!resolved) getLocationByIP(); }
+    };
+
+    tryHigh().then(handlePos).catch(handleErr);
+
+    if (watchPositionId) navigator.geolocation.clearWatch(watchPositionId);
+    watchPositionId = navigator.geolocation.watchPosition(
+        pos => {
+            const lat = pos.coords.latitude, lng = pos.coords.longitude;
+            if (userMarker) userMarker.setLatLng([lat, lng]);
+            if (currentLocation) { currentLocation.latitude = lat; currentLocation.longitude = lng; updateShopDistances(lat, lng); }
+            if (activeRequest && activeRequest.id) {
+                database.ref('customer_requests/' + activeRequest.id).update({
+                    currentLatitude:lat, currentLongitude:lng, lastLocationUpdate:Date.now()
+                }).catch(() => {});
+            }
+        },
+        err => console.warn('Watch error:', err),
+        { enableHighAccuracy:true, maximumAge:10000 }
+    );
+}
+
+async function getLocationByIP() {
+    try {
+        const resp = await fetch('https://ipapi.co/json/');
+        const data = await resp.json();
+        if (data && data.latitude) {
+            const lat = data.latitude, lng = data.longitude;
+            currentLocation = { latitude:lat, longitude:lng, accuracy:5000, timestamp:Date.now() };
+            document.getElementById('latitude').value  = lat.toFixed(6);
+            document.getElementById('longitude').value = lng.toFixed(6);
+            try { document.getElementById('address').value = await getAddressFromCoords(lat, lng); }
+            catch { document.getElementById('address').value = data.city ? `${data.city}, ${data.region}` : `${lat}, ${lng}`; }
+            locationInfo.classList.add('active');
+            locationPicker.innerHTML = `
+                <i class="fas fa-map-pin" style="color:#ffc107;"></i>
+                <h3>Approximate Location</h3>
+                <p>Based on your network (${data.city || ''})</p>
+                <small>Enable GPS for better accuracy</small>`;
+            updateUserMarker(lat, lng);
+            loadNearbyShops(lat, lng);
+            hideLoading();
+            showToast('warning', 'Approximate Location', 'Enable GPS for better accuracy.');
+        } else throw new Error('no data');
+    } catch {
+        hideLoading();
+        showManualLocationOption();
+    }
+}
+
+function showManualLocationOption() {
+    locationPicker.innerHTML = `
+        <i class="fas fa-map-marker-alt"></i>
+        <h3>Location Access Denied</h3>
+        <p>Enter your address manually:</p>
+        <div style="margin-top:1rem;">
+            <input type="text" id="manualLocation" placeholder="Enter your address"
+                   style="width:100%;padding:0.5rem;border:1px solid #ccc;border-radius:5px;margin-bottom:0.5rem;">
+            <button onclick="searchManualLocation()" style="background:#0066ff;color:white;border:none;padding:0.5rem 1rem;border-radius:5px;cursor:pointer;">
+                <i class="fas fa-search"></i> Search
+            </button>
+            <button onclick="getCurrentLocation()" style="background:#28a745;color:white;border:none;padding:0.5rem 1rem;border-radius:5px;cursor:pointer;margin-left:0.5rem;">
+                <i class="fas fa-redo"></i> Try Again
+            </button>
+        </div>`;
+}
+
+function searchManualLocation() {
+    const val = document.getElementById('manualLocation').value;
+    if (!val.trim()) { showToast('error','Empty Address','Please enter an address.'); return; }
+    showLoading('Searching...');
+    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(val)}`)
+        .then(r => r.json())
+        .then(async data => {
+            if (data && data.length > 0) {
+                const lat = parseFloat(data[0].lat), lng = parseFloat(data[0].lon);
+                currentLocation = { latitude:lat, longitude:lng, accuracy:100, timestamp:Date.now() };
+                document.getElementById('latitude').value  = lat.toFixed(6);
+                document.getElementById('longitude').value = lng.toFixed(6);
+                try { document.getElementById('address').value = await getAddressFromCoords(lat, lng); }
+                catch { document.getElementById('address').value = val; }
+                locationInfo.classList.add('active');
+                locationPicker.innerHTML = `<i class="fas fa-check-circle" style="color:#28a745;"></i><h3>Location Set!</h3>`;
+                updateUserMarker(lat, lng);
+                loadNearbyShops(lat, lng);
+                hideLoading();
+            } else { hideLoading(); showToast('error','Not Found','Address not found.'); }
+        }).catch(() => { hideLoading(); showToast('error','Error','Search failed.'); });
+}
+
+async function getAddressFromCoords(lat, lng) {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+    const d = await r.json();
+    return d.display_name || `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+}
+
+function updateUserMarker(lat, lng) {
+    if (!repairMap) initRepairMap();
+    if (!repairMap) return;
+    if (userMarker) repairMap.removeLayer(userMarker);
+    const icon = L.divIcon({
+        html: `<div style="background:linear-gradient(135deg,#0066ff,#004acc);width:50px;height:50px;border-radius:50%;border:3px solid white;box-shadow:0 0 20px rgba(0,102,255,0.8);display:flex;align-items:center;justify-content:center;color:white;font-size:22px;"><i class="fas fa-user"></i></div>`,
+        className:'user-marker', iconSize:[50,50], iconAnchor:[25,50]
+    });
+    userMarker = L.marker([lat, lng], { icon })
+        .addTo(repairMap).bindPopup('<b>Your Location</b><br>We\'ll send a mechanic here').openPopup();
+    repairMap.flyTo([lat, lng], 15, { animate: true, duration: 1.2 });
+}
+
+// =====================================================
+// LOAD SHOPS — filter for mechanic service
+// =====================================================
+function loadNearbyShops(userLat, userLng) {
+    showLoading('Finding nearby service centers...');
+    database.ref('shop_details').once('value').then(snap => {
+        const shops = snap.val();
+        nearbyShops = [];
+        if (shops) {
+            Object.keys(shops).forEach(id => {
+                const s = shops[id];
+                if (s.latitude && s.longitude && s.isActive !== false) {
+                    const dist = calculateDistance(userLat, userLng, parseFloat(s.latitude), parseFloat(s.longitude));
+                    if (dist <= 50) {
+                        const svc = Array.isArray(s.services) ? s.services : [];
+                        // Show shop if it offers mechanic or any relevant repair service
+                        const hasMechanic = svc.some(sv => ['mechanic','diagnostics','battery','tyre','fuel','roadside','ac_repair','oil_change'].includes(sv));
+                        nearbyShops.push({ ...s, id, distance:dist, hasMechanic });
+                    }
+                }
+            });
+            nearbyShops.sort((a,b) => a.distance - b.distance);
+            displayShops(nearbyShops);
+            addShopMarkers(nearbyShops);
+            if (nearbyShops.length > 0) showToast('success','Shops Found',`Found ${nearbyShops.length} service centers nearby`);
+            else showToast('info','No Shops','No service centers found within 50km radius');
+        } else {
+            shopsList.innerHTML = `<div style="text-align:center;padding:2rem;color:#666;"><i class="fas fa-store-slash" style="font-size:2rem;margin-bottom:1rem;"></i><p>No service centers found</p></div>`;
+        }
+        hideLoading();
+    }).catch(() => {
+        hideLoading();
+        shopsList.innerHTML = `<div style="text-align:center;padding:2rem;color:#666;"><i class="fas fa-exclamation-triangle" style="font-size:2rem;color:#dc3545;margin-bottom:1rem;"></i><p>Error loading shops. Please refresh.</p></div>`;
+        showToast('error','Load Error','Failed to load service centers.');
+    });
+}
+
+function displayShops(shops) {
+    if (shops.length === 0) {
+        shopsList.innerHTML = `
+            <div style="text-align:center;padding:2rem;color:#666;">
+                <i class="fas fa-store-slash" style="font-size:2rem;margin-bottom:1rem;"></i>
+                <p>No service centers found within 50km</p>
+                <button class="btn btn-primary" onclick="refreshNearbyShops()" style="margin-top:1rem;">
+                    <i class="fas fa-sync-alt"></i> Try Again
+                </button>
+            </div>`;
+        return;
+    }
+    shopsList.innerHTML = '';
+    shops.forEach((shop, idx) => {
+        const services  = Array.isArray(shop.services) ? shop.services : [];
+        const serviceTagsHtml = services.slice(0,4).map(sv => `<span class="service-tag">${getServiceName(sv)}</span>`).join('');
+        const hasRepair = shop.hasMechanic;
+        const card = document.createElement('div');
+        card.className = 'shop-card';
+        card.dataset.shopId = shop.id;
+        card.innerHTML = `
+            <div class="shop-header">
+                <div class="shop-name">${escapeHtml(shop.shopName || 'Service Center')}</div>
+                <div class="shop-distance">${shop.distance.toFixed(1)} km</div>
+            </div>
+            <div class="shop-details">
+                <div class="shop-detail"><i class="fas fa-phone"></i><span>${escapeHtml(shop.phone || 'N/A')}</span></div>
+                <div class="shop-detail"><i class="fas fa-clock"></i><span>${escapeHtml(shop.operatingHours || '24/7')}</span></div>
+                <div class="shop-detail"><i class="fas fa-road"></i><span>${escapeHtml(shop.serviceRadius || '20')} km radius</span></div>
+            </div>
+            ${shop.ownerName ? `<div class="shop-detail" style="margin:0.3rem 0;"><i class="fas fa-user-tie"></i><span>Owner: ${escapeHtml(shop.ownerName)}</span></div>` : ''}
+            <div class="shop-services">${serviceTagsHtml}${services.length > 4 ? `<span class="service-tag">+${services.length-4} more</span>` : ''}</div>
+            <div style="margin:0.5rem 0;font-weight:bold;color:${hasRepair ? '#28a745' : '#dc3545'};">
+                <i class="fas fa-${hasRepair ? 'check' : 'times'}-circle"></i> ${hasRepair ? 'Repair Service Available' : 'No Repair Service'}
+            </div>
+            ${shop.description ? `<p style="margin:0.5rem 0;font-size:0.9rem;color:#666;">${escapeHtml(shop.description.substring(0,80))}...</p>` : ''}
+            <button class="btn btn-primary" style="width:100%;margin-top:0.5rem;"
+                    onclick="selectShop('${shop.id}',${shop.distance},${hasRepair})"
+                    ${!hasRepair ? 'disabled style="opacity:0.6;cursor:not-allowed;"' : ''}>
+                <i class="fas fa-${hasRepair ? 'check' : 'times'}"></i>
+                ${hasRepair ? 'Select This Center' : 'Repair Not Available'}
+            </button>`;
+        if (idx === 0 && hasRepair && !selectedShop) {
+            setTimeout(() => { selectShop(shop.id, shop.distance, hasRepair); card.classList.add('selected'); }, 100);
+        }
+        shopsList.appendChild(card);
+    });
+}
+
+function getServiceName(key) {
+    const map = { towing:'Towing', tyre:'Tyre', fuel:'Fuel', battery:'Battery', mechanic:'Mechanic',
+                  diagnostics:'Diagnostics', roadside:'Roadside', lockout:'Lockout', ac_repair:'A/C Repair', oil_change:'Oil Change' };
+    return map[key] || key;
+}
+
+function addShopMarkers(shops) {
+    if (!repairMap) initRepairMap();
+    if (!repairMap) return;
+    shopMarkers.forEach(m => { try { repairMap.removeLayer(m); } catch {} });
+    shopMarkers = [];
+    shops.forEach(shop => {
+        if (!shop.latitude || !shop.longitude) return;
+        const hasRepair = shop.hasMechanic;
+        const icon = L.divIcon({
+            html: `<div style="background:linear-gradient(135deg,${hasRepair?'#0066ff':'#6c757d'},${hasRepair?'#004acc':'#5a6268'});width:40px;height:40px;border-radius:50%;border:3px solid white;box-shadow:0 0 15px rgba(${hasRepair?'230,92,0':'108,117,125'},0.8);display:flex;align-items:center;justify-content:center;color:white;font-size:18px;"><i class="fas fa-store"></i></div>`,
+            className:'shop-marker', iconSize:[40,40], iconAnchor:[20,40]
+        });
+        const m = L.marker([shop.latitude, shop.longitude], { icon })
+            .addTo(repairMap)
+            .bindPopup(`<b>${escapeHtml(shop.shopName||'Service Center')}</b><br>
+                <i class="fas fa-phone"></i> ${escapeHtml(shop.phone||'N/A')}<br>
+                <i class="fas fa-clock"></i> ${escapeHtml(shop.operatingHours||'24/7')}<br>
+                <i class="fas fa-road"></i> ${shop.distance.toFixed(1)} km away<br>
+                <i class="fas fa-wrench"></i> Repair: ${hasRepair?'Available ✓':'Not Available ✗'}`);
+        shopMarkers.push(m);
+    });
+}
+
+function updateShopDistances(lat, lng) {
+    document.querySelectorAll('.shop-card').forEach(card => {
+        const shop = nearbyShops.find(s => s.id === card.dataset.shopId);
+        if (!shop || !shop.latitude) return;
+        shop.distance = calculateDistance(lat, lng, parseFloat(shop.latitude), parseFloat(shop.longitude));
+        const el = card.querySelector('.shop-distance');
+        if (el) el.textContent = shop.distance.toFixed(1) + ' km';
+    });
+}
+
+function selectShop(shopId, dist, hasRepair) {
+    if (!hasRepair) { showToast('error','Not Available','This center does not offer repair service.'); return; }
+    selectedShop = shopId;
+    document.querySelectorAll('.shop-card').forEach(c => c.classList.remove('selected'));
+    const card = document.querySelector(`[data-shop-id="${shopId}"]`);
+    if (card) { card.classList.add('selected'); card.scrollIntoView({ behavior:'smooth', block:'nearest' }); }
+    const shop = nearbyShops.find(s => s.id === shopId);
+    if (shop) showToast('success','Service Center Selected', `${shop.shopName} selected (${dist.toFixed(1)} km away)`);
+}
+
+// =====================================================
+// FORM VALIDATION
+// =====================================================
+function validateForm() {
+    let valid = true;
+    document.querySelectorAll('.error').forEach(e => e.classList.remove('error'));
+    document.querySelectorAll('.error-message:not(#repairTypeError):not(#urgencyError)').forEach(e => e.remove());
+
+    const required = [
+        { id:'customerName', msg:'Please enter your full name' },
+        { id:'customerPhone', msg:'Please enter your phone number' },
+        { id:'vehicleType', msg:'Please select vehicle type' },
+        { id:'vehicleNumber', msg:'Please enter vehicle number' },
+        { id:'problemDescription', msg:'Please describe the problem' },
+    ];
+    required.forEach(f => {
+        const el = document.getElementById(f.id);
+        if (!el.value.trim()) {
+            valid = false; el.classList.add('error');
+            const err = document.createElement('div');
+            err.className = 'error-message'; err.textContent = f.msg;
+            el.parentNode.appendChild(err);
+        }
+    });
+
+    syncRepairTypes();
+    if (selectedRepairTypes.length === 0) {
+        valid = false;
+        document.getElementById('repairTypeError').style.display = 'block';
+    } else {
+        document.getElementById('repairTypeError').style.display = 'none';
+    }
+
+    if (!selectedUrgency) {
+        valid = false;
+        document.getElementById('urgencyError').style.display = 'block';
+    } else {
+        document.getElementById('urgencyError').style.display = 'none';
+    }
+
+    if (!currentLocation) {
+        valid = false;
+        showToast('error','Location Required','Please set your current location first.');
+        getCurrentLocation();
+    }
+    if (!selectedShop) {
+        valid = false;
+        showToast('error','Service Center Required','Please select a service center from the map.');
+    }
+    return valid;
+}
+
+// =====================================================
+// SUBMIT REQUEST
+// =====================================================
+async function submitRepairRequest() {
+    if (!validateForm()) return;
+    showLoading('Submitting your repair request...');
+    try {
+        const requestId = 'REP-' + Date.now() + '-' + Math.random().toString(36).substr(2,9).toUpperCase();
+        const shop = nearbyShops.find(s => s.id === selectedShop);
+        if (!shop) throw new Error('Selected shop not found');
+
+        const dist = calculateDistance(currentLocation.latitude, currentLocation.longitude,
+                                       parseFloat(shop.latitude), parseFloat(shop.longitude));
+        const etaMins    = Math.round(dist / 30 * 60);
+        const etaTime    = Date.now() + etaMins * 60000;
+
+        const requestData = {
+            requestId,
+            serviceType     : 'repair',
+            repairTypes     : selectedRepairTypes,
+            urgencyLevel    : selectedUrgency,
+            customerName    : document.getElementById('customerName').value.trim(),
+            customerPhone   : document.getElementById('customerPhone').value.trim(),
+            customerEmail   : document.getElementById('customerEmail').value.trim() || null,
+            vehicleType     : document.getElementById('vehicleType').value,
+            vehicleNumber   : document.getElementById('vehicleNumber').value.trim(),
+            vehicleBrand    : document.getElementById('vehicleBrand').value.trim() || null,
+            vehicleModel    : document.getElementById('vehicleModel').value.trim() || null,
+
+            problemDescription: document.getElementById('problemDescription').value.trim(),
+            additionalNotes : document.getElementById('additionalNotes').value.trim() || null,
+            latitude        : currentLocation.latitude,
+            longitude       : currentLocation.longitude,
+            address         : document.getElementById('address').value || null,
+            selectedShop    : selectedShop,
+            shopId          : selectedShop,
+            shopName        : shop.shopName,
+            shopPhone       : shop.phone,
+            status          : 'pending',
+            timestamp       : Date.now(),
+            estimatedArrival: etaTime,
+            userId          : currentUser ? currentUser.uid : null,
+            customerLocation: {
+                lat    : currentLocation.latitude,
+                lng    : currentLocation.longitude,
+                address: document.getElementById('address').value || null
+            }
+        };
+
+        await database.ref('customer_requests/' + requestId).set(requestData);
+        await database.ref('shop_requests/' + selectedShop + '/' + requestId).set({ ...requestData, shopId:selectedShop });
+
+        // Send notification to shop
+        database.ref('notifications/' + selectedShop).push({
+            title    : 'New Repair Request',
+            body     : `Repair request from ${requestData.customerName} — ${selectedRepairTypes.join(', ')}`,
+            type     : 'new_request',
+            requestId: requestId,
+            shopId   : selectedShop,
+            timestamp: Date.now(),
+            read     : false
+        }).catch(() => {});
+
+        currentRequestId = requestId;
+        activeRequest    = { ...requestData, id:requestId };
+
+        hideLoading();
+        showToast('success','Request Submitted!','Your repair request has been sent to the service center.');
+        switchTab('active-request');
+        renderActiveRequest();
+        monitorRequestStatus(requestId);
+        resetForm();
+    } catch (err) {
+        hideLoading();
+        console.error('Submit error:', err);
+        showToast('error','Submission Failed','Could not submit your request. Please try again.');
+    }
+}
+
+// =====================================================
+// MONITOR STATUS
+// =====================================================
+function monitorRequestStatus(requestId) {
+    notificationSent = { on_the_way:false, arrived:false, completed:false };
+
+    if (activeRequestListener) database.ref('customer_requests/' + (currentRequestId||requestId)).off();
+    if (mechanicLocationListener) database.ref('mechanic_locations').off();
+    if (mechanicStatusListener) database.ref('active_jobs').off();
+
+    if (trackingMap) { trackingMap.remove(); trackingMap = null; }
+    routingControl = null; isTrackingMapInitialized = false; firstRouteCalculated = false;
+    lastRouteUpdate = 0; mechanicMarker = null; customerMarker = null;
+    lastMechanicLocationForDistance = null;
+
+    // Main request listener
+    activeRequestListener = database.ref('customer_requests/' + requestId).on('value', snap => {
+        if (!snap.exists()) {
+            if (activeRequest && activeRequest.id === requestId) {
+                activeRequest = null; currentRequestId = null;
+                if (activeRequestContainer.classList.contains('active')) switchTab('new-request');
+            }
+            return;
+        }
+        const r = snap.val();
+        activeRequest = { ...r, id:requestId };
+        if (lastStatus !== r.status) { handleStatusChange(r.status, r); lastStatus = r.status; }
+        if (activeRequestContainer.classList.contains('active')) {
+            renderActiveRequest();
+            if (r.status === 'on_the_way' || r.status === 'arrived' || r.status === 'in_progress') {
+                setTimeout(() => initTrackingMap(), 500);
+            }
+        }
+        if (r.assignedTo) listenToMechanicLocation(r.assignedTo);
+    });
+
+    // Watch mechanic assignment
+    database.ref('customer_requests/' + requestId + '/assignedTo').on('value', snap => {
+        if (!snap.exists()) return;
+        const mechId = snap.val();
+        if (mechId && activeRequest) {
+            activeRequest.assignedTo = mechId;
+            database.ref('mechanics/' + mechId).once('value', msnap => {
+                if (msnap.exists()) {
+                    activeRequest.mechanicDetails = msnap.val();
+                    if (activeRequestContainer.classList.contains('active')) renderActiveRequest();
+                }
+            });
+        }
+    });
+
+    // Watch active_jobs for mechanic job status
+    mechanicStatusListener = database.ref('active_jobs').on('value', snap => {
+        if (!snap.exists()) return;
+        const jobs = snap.val();
+        Object.keys(jobs).forEach(mechId => {
+            const mechJobs = jobs[mechId];
+            if (mechJobs && mechJobs[requestId]) {
+                const job = mechJobs[requestId];
+                if (!job.status) return;
+                const statusMap = {
+                    accepted   : 'mechanic_accepted',
+                    on_the_way : 'on_the_way',
+                    arrived    : 'arrived',
+                    in_progress: 'in_progress',
+                    completed  : 'completed'
+                };
+                const newStatus = statusMap[job.status];
+                if (newStatus && activeRequest && activeRequest.status !== newStatus) {
+                    database.ref('customer_requests/' + requestId).update({
+                        status: newStatus, mechanicJobStatus: job.status, [`${newStatus}At`]: Date.now()
+                    }).catch(() => {});
+                }
+                activeRequest.mechanicJobStatus = job.status;
+                if (job.status === 'on_the_way' || job.status === 'arrived' || job.status === 'in_progress') {
+                    listenToMechanicLocation(mechId);
+                }
+            }
+        });
+    });
+}
+
+function handleStatusChange(status, request) {
+    if (notificationSent[status]) return;
+    const msgs = {
+        pending          : { title:'Request Submitted',      msg:'Waiting for service center approval...', type:'info' },
+        accepted         : { title:'Request Accepted',       msg:'Service center accepted. Assigning mechanic...', type:'success' },
+        assigned         : { title:'Mechanic Assigned',      msg:'A mechanic has been assigned to you.', type:'info' },
+        mechanic_accepted: { title:'Mechanic Accepted',      msg:'Mechanic accepted and is preparing to come.', type:'success' },
+        on_the_way       : { title:'Mechanic On The Way',    msg:'Your mechanic is heading to your location!', type:'info' },
+        arrived          : { title:'Mechanic Arrived',       msg:'Your mechanic has arrived at your location.', type:'success' },
+        in_progress      : { title:'Repair In Progress',     msg:'Your mechanic is working on your vehicle.', type:'info' },
+        completed        : { title:'Repair Completed!',      msg:'Your vehicle has been repaired. Thank you!', type:'success' },
+        rejected         : { title:'Request Rejected',       msg:request.rejectionReason||'The service center could not accept your request.', type:'error' },
+        cancelled_by_customer: { title:'Request Cancelled',  msg:'Your request has been cancelled.', type:'warning' },
+        cancelled_by_admin   : { title:'Cancelled by Shop',  msg:'The shop has cancelled your request.', type:'warning' }
+    };
+    const m = msgs[status];
+    if (m) { showToast(m.type, m.title, m.msg); notificationSent[status] = true; }
+    if (status === 'completed' && request && !request.reviewed) {
+        setTimeout(() => showReviewModal(request.requestId || request.id || currentRequestId, request), 2000);
+    }
+}
+
+// =====================================================
+// MECHANIC LOCATION LISTENER
+// =====================================================
+function listenToMechanicLocation(mechId) {
+    if (mechanicLocationListener) database.ref('mechanic_locations/' + mechId).off();
+    mechanicLocationListener = database.ref('mechanic_locations/' + mechId).on('value', snap => {
+        const loc = snap.val();
+        if (!loc || !activeRequest || !activeRequest.latitude) return;
+        lastMechanicLocation = loc;
+        activeRequest.mechanicLocation = loc;
+
+        const dist    = calculateDistance(activeRequest.latitude, activeRequest.longitude, loc.latitude, loc.longitude);
+        const etaMins = Math.max(1, Math.round(dist / 30 * 60));
+        activeRequest.currentDistance = dist;
+        activeRequest.currentETA      = etaMins;
+
+        const now = Date.now();
+        if (!activeRequest.lastEtaUpdate || now - activeRequest.lastEtaUpdate > 30000) {
+            database.ref('customer_requests/' + activeRequest.id).update({
+                currentDistance: dist, currentETA: etaMins,
+                estimatedArrival: now + etaMins * 60000,
+                mechanicLastLocation: loc, mechanicLastUpdate: now
+            }).catch(() => {});
+            activeRequest.lastEtaUpdate = now;
+        }
+
+        if (activeRequestContainer.classList.contains('active')) {
+            const dEl = document.getElementById('distanceValue');
+            const eEl = document.getElementById('etaValue');
+            const lEl = document.getElementById('mechanicLastSeen');
+            if (dEl) dEl.textContent = `${dist.toFixed(1)} km`;
+            if (eEl) eEl.textContent = `${etaMins} min`;
+            if (lEl) lEl.textContent = timeAgo(loc.timestamp);
+            updateTrackingMap(loc);
+        }
+    });
+}
+
+// =====================================================
+// RENDER ACTIVE REQUEST
+// =====================================================
+function renderActiveRequest() {
+    if (!activeRequest || !activeRequestContent) return;
+    const status      = activeRequest.status || 'pending';
+    const statusText  = getStatusText(status);
+    const currentStep = STATUS_ORDER[status] !== undefined ? STATUS_ORDER[status] : 0;
+    const progPct     = (currentStep / (STATUS_LABELS.length - 1)) * 100;
+
+    // Cancelled banners
+    let cancelBanner = '';
+    if (status === 'cancelled_by_customer') {
+        cancelBanner = `<div class="cancelled-banner by-customer"><i class="fas fa-ban"></i> This request was cancelled by you.</div>`;
+    } else if (status === 'cancelled_by_admin') {
+        cancelBanner = `<div class="cancelled-banner by-admin"><i class="fas fa-ban"></i> This request was cancelled by the shop. Please contact them or create a new request.</div>`;
+    }
+
+    // Mechanic info
+    let mechanicInfo = '';
+    if (activeRequest.assignedToName || activeRequest.mechanicDetails) {
+        const mName   = activeRequest.assignedToName || (activeRequest.mechanicDetails && activeRequest.mechanicDetails.name) || 'Mechanic';
+        const mPhone  = (activeRequest.mechanicDetails && activeRequest.mechanicDetails.phone) || 'N/A';
+        const mRating = activeRequest.mechanicDetails && activeRequest.mechanicDetails.rating ? `${activeRequest.mechanicDetails.rating} ⭐` : 'New';
+        const mSpec   = activeRequest.mechanicDetails && activeRequest.mechanicDetails.specialization;
+        mechanicInfo = `
+            <div class="mechanic-info-card">
+                <div class="mechanic-info-header">
+                    <div class="mechanic-avatar"><i class="fas fa-user-cog"></i></div>
+                    <div class="mechanic-details">
+                        <h3>${escapeHtml(mName)}</h3>
+                        <p><i class="fas fa-phone"></i> ${escapeHtml(mPhone)}</p>
+                        <p><i class="fas fa-star"></i> ${escapeHtml(mRating)}</p>
+                        ${mSpec && mSpec.length ? `<p><i class="fas fa-tools"></i> ${escapeHtml(Array.isArray(mSpec) ? mSpec.join(', ') : mSpec)}</p>` : ''}
+                    </div>
+                </div>
+                ${activeRequest.mechanicJobStatus ? `
+                    <div style="margin-top:0.5rem;padding-top:0.5rem;border-top:1px solid #e0e0e0;">
+                        <strong>Mechanic Status:</strong>
+                        <span class="status-badge ${activeRequest.mechanicJobStatus}">${getStatusText(activeRequest.mechanicJobStatus)}</span>
+                    </div>` : ''}
+            </div>`;
+    }
+
+    // Tracking / map section
+    let trackingSection = '';
+    if (['assigned','mechanic_accepted','on_the_way','arrived','in_progress'].includes(status)) {
+        const dist  = activeRequest.currentDistance ? `${activeRequest.currentDistance.toFixed(1)} km` : 'Calculating...';
+        const eta   = activeRequest.currentETA      ? `${activeRequest.currentETA} min`                : 'Calculating...';
+        const arrT  = activeRequest.estimatedArrival ? new Date(activeRequest.estimatedArrival).toLocaleTimeString() : 'Calculating...';
+        trackingSection = `
+            <div class="tracking-panel">
+                <h4 style="color:#0066ff;margin-bottom:1rem;"><i class="fas fa-map-marked-alt"></i> Live Tracking</h4>
+                <div class="tracking-legend">
+                    <div class="legend-item"><div class="legend-dot mechanic"></div><span>Mechanic</span></div>
+                    <div class="legend-item"><div class="legend-dot customer"></div><span>You</span></div>
+                </div>
+                <div class="map-container" style="height:350px;margin-bottom:1rem;">
+                    <div id="trackingMap"></div>
+                </div>
+                <div class="tracking-stats">
+                    <div class="tracking-stat"><h4>Distance</h4><p id="distanceValue">${dist}</p></div>
+                    <div class="tracking-stat"><h4>ETA</h4><p id="etaValue">${eta}</p></div>
+                </div>
+                <div class="eta-panel">
+                    <h4><i class="fas fa-clock"></i> Estimated Arrival</h4>
+                    <div class="eta-stats">
+                        <div><strong>${arrT}</strong></div>
+                        <div><small>${activeRequest.mechanicLocation ? 'Live tracking active' : 'Waiting for mechanic location...'}</small></div>
+                    </div>
+                </div>
+                <div id="trackingInfo">
+                    <div class="tracking-row">
+                        <span><strong>Mechanic Last Seen:</strong></span>
+                        <span id="mechanicLastSeen">${activeRequest.mechanicLastUpdate ? timeAgo(activeRequest.mechanicLastUpdate) : 'Waiting...'}</span>
+                    </div>
+                    ${activeRequest.mechanicDetails && activeRequest.mechanicDetails.phone ? `
+                    <div class="tracking-row">
+                        <span><strong>Mechanic Phone:</strong></span>
+                        <span><a href="tel:${activeRequest.mechanicDetails.phone}" style="color:#0066ff;">${activeRequest.mechanicDetails.phone}</a></span>
+                    </div>` : ''}
+                </div>
+            </div>`;
+    }
+
+    // In-progress repair card
+    let repairProgressCard = '';
+    if (status === 'in_progress') {
+        const repairs = Array.isArray(activeRequest.repairTypes) ? activeRequest.repairTypes : [];
+        repairProgressCard = `
+            <div class="repair-status-card">
+                <h4><i class="fas fa-tools"></i> Repair In Progress</h4>
+                <div class="repair-items">
+                    ${repairs.map(r => `
+                        <div class="repair-item">
+                            <span class="repair-item-name">${getRepairTypeName(r)}</span>
+                            <span class="repair-item-status in_progress">In Progress</span>
+                        </div>`).join('') || '<p style="color:#666;">Mechanic is inspecting vehicle...</p>'}
+                </div>
+            </div>`;
+    }
+
+    // Action buttons
+    let actionBtns = '';
+    if (status === 'pending') {
+        actionBtns = `<button class="btn btn-danger" onclick="cancelRequest()"><i class="fas fa-times"></i> Cancel Request</button>`;
+    } else if (status === 'accepted' || status === 'assigned') {
+        actionBtns = `
+            <button class="btn btn-primary" onclick="refreshRequest()"><i class="fas fa-sync-alt"></i> Refresh</button>
+            <button class="btn btn-danger" onclick="cancelRequest()"><i class="fas fa-times"></i> Cancel Request</button>`;
+    } else if (status === 'mechanic_accepted') {
+        actionBtns = `
+            <button class="btn btn-primary" onclick="refreshRequest()"><i class="fas fa-sync-alt"></i> Refresh</button>
+            <button class="btn btn-info" onclick="centerMap()"><i class="fas fa-crosshairs"></i> Center Map</button>
+            <button class="btn btn-danger" onclick="cancelRequest()"><i class="fas fa-times"></i> Cancel</button>`;
+    } else if (['on_the_way','arrived','in_progress'].includes(status)) {
+        const mPhone = activeRequest.mechanicDetails && activeRequest.mechanicDetails.phone;
+        actionBtns = `
+            <button class="btn btn-primary" onclick="refreshRequest()"><i class="fas fa-sync-alt"></i> Refresh</button>
+            <button class="btn btn-info" onclick="centerMap()"><i class="fas fa-crosshairs"></i> Center Map</button>
+            ${mPhone ? `<button class="btn btn-success" onclick="window.location.href='tel:${mPhone}'"><i class="fas fa-phone"></i> Call Mechanic</button>` : ''}
+            <button class="btn btn-danger" onclick="cancelRequest()"><i class="fas fa-times"></i> Cancel</button>`;
+    } else if (status === 'completed') {
+        actionBtns = activeRequest.reviewed
+            ? `<button class="btn btn-success" onclick="switchTab('new-request')"><i class="fas fa-plus-circle"></i> New Request</button>
+               <div class="completed-review-banner" style="margin-top:0.5rem;width:100%;">
+                   <i class="fas fa-star"></i>
+                   <div><strong>Review Submitted</strong><br><span class="review-stars">${'★'.repeat(activeRequest.reviewedShopRating||0)}${'☆'.repeat(5-(activeRequest.reviewedShopRating||0))}</span></div>
+               </div>`
+            : `<button class="btn btn-success" onclick="switchTab('new-request')"><i class="fas fa-plus-circle"></i> New Request</button>
+               <button class="btn btn-primary" onclick="showReviewModal('${activeRequest.id||activeRequest.requestId}',activeRequest)" style="background:linear-gradient(135deg,#ffc107,#ff9800);color:#333;">
+                   <i class="fas fa-star"></i> Rate Experience
+               </button>`;
+    } else if (status === 'rejected') {
+        actionBtns = `<button class="btn btn-primary" onclick="switchTab('new-request')"><i class="fas fa-plus-circle"></i> New Request</button>`;
+    } else if (status === 'cancelled_by_customer' || status === 'cancelled_by_admin') {
+        actionBtns = `<button class="btn btn-primary" onclick="switchTab('new-request')"><i class="fas fa-plus-circle"></i> New Request</button>`;
+    }
+
+    // Progress bar HTML
+    let progressHtml = `<div class="progress-steps"><div class="progress-bar" style="width:${progPct}%"></div>`;
+    STATUS_LABELS.forEach((lbl, i) => {
+        let cls = '';
+        if (i < currentStep) cls = 'completed';
+        else if (i === currentStep) cls = 'active';
+        progressHtml += `<div class="step ${cls}"><div class="step-circle">${i+1}</div><div class="step-label">${lbl}</div></div>`;
+    });
+    progressHtml += '</div>';
+
+    const repairTypeNames = Array.isArray(activeRequest.repairTypes)
+        ? activeRequest.repairTypes.map(getRepairTypeName).join(', ')
+        : 'N/A';
+
+    activeRequestContent.innerHTML = `
+        <div class="request-card">
+            ${cancelBanner}
+            <div class="request-header">
+                <div>
+                    <span class="request-id">${activeRequest.id}</span>
+                    <div style="font-size:0.9rem;color:#666;margin-top:0.3rem;">
+                        <i class="fas fa-wrench"></i> Mechanic Repair Service
+                        ${activeRequest.urgencyLevel ? `<span style="margin-left:0.5rem;background:${getUrgencyColor(activeRequest.urgencyLevel)};color:white;padding:2px 8px;border-radius:10px;font-size:0.75rem;">${activeRequest.urgencyLevel.toUpperCase()}</span>` : ''}
+                    </div>
+                </div>
+                <span class="status-badge ${status}">${statusText}</span>
+            </div>
+
+            ${mechanicInfo}
+
+            <div class="job-progress">
+                <h4 style="margin-bottom:1rem;display:flex;align-items:center;gap:0.5rem;">
+                    <i class="fas fa-chart-line"></i> Request Progress
+                </h4>
+                ${progressHtml}
+            </div>
+
+            <div class="request-details">
+                <div class="detail-item"><i class="fas fa-store"></i><strong>Service Center:</strong> ${escapeHtml(activeRequest.shopName||'N/A')}</div>
+                <div class="detail-item"><i class="fas fa-phone"></i><strong>Center Phone:</strong> ${escapeHtml(activeRequest.shopPhone||'N/A')}</div>
+                <div class="detail-item"><i class="fas fa-car"></i><strong>Vehicle:</strong> ${escapeHtml(activeRequest.vehicleType||'')} – ${escapeHtml(activeRequest.vehicleNumber||'')}</div>
+                ${activeRequest.vehicleBrand || activeRequest.vehicleModel ? `<div class="detail-item"><i class="fas fa-car-side"></i><strong>Model:</strong> ${escapeHtml(activeRequest.vehicleBrand||'')} ${escapeHtml(activeRequest.vehicleModel||'')}</div>` : ''}
+                <div class="detail-item"><i class="fas fa-tools"></i><strong>Repair:</strong> ${escapeHtml(repairTypeNames)}</div>
+                <div class="detail-item"><i class="fas fa-map-marker-alt"></i><strong>Your Location:</strong> ${truncateText(escapeHtml(activeRequest.address||''), 50)}</div>
+                <div class="detail-item"><i class="fas fa-clock"></i><strong>Requested:</strong> ${new Date(activeRequest.timestamp).toLocaleString()}</div>
+                ${activeRequest.estimatedArrival && !['completed','cancelled_by_customer','cancelled_by_admin'].includes(status) ?
+                    `<div class="detail-item"><i class="fas fa-hourglass-half"></i><strong>Est. Arrival:</strong> ${new Date(activeRequest.estimatedArrival).toLocaleTimeString()}</div>` : ''}
+                ${status === 'completed' && activeRequest.completedAt ?
+                    `<div class="detail-item"><i class="fas fa-check-circle" style="color:#28a745;"></i><strong>Completed:</strong> ${new Date(activeRequest.completedAt).toLocaleString()}</div>` : ''}
+            </div>
+
+            ${activeRequest.problemDescription ? `
+                <div style="margin:1rem 0;padding:1rem;background:#f8f9fa;border-radius:8px;border-left:3px solid #0066ff;">
+                    <strong>Problem:</strong> ${escapeHtml(activeRequest.problemDescription)}
+                </div>` : ''}
+
+            ${repairProgressCard}
+            ${trackingSection}
+
+            <div class="status-actions">
+                ${actionBtns}
+                ${!['pending','completed','cancelled_by_customer','cancelled_by_admin','rejected'].includes(status) ?
+                    `<button class="btn btn-secondary" onclick="refreshRequest()"><i class="fas fa-redo"></i> Refresh Status</button>` : ''}
+            </div>
+        </div>`;
+
+    if (trackingSection) {
+        setTimeout(() => {
+            initTrackingMap();
+            if (trackingMap) trackingMap.invalidateSize({ animate:true });
+        }, 500);
+    }
+}
+
+// =====================================================
+// TRACKING MAP
+// =====================================================
+function initTrackingMap() {
+    if (!activeRequest || !activeRequest.latitude || !activeRequest.longitude) return;
+    const mapEl = document.getElementById('trackingMap');
+    if (!mapEl) return;
+    if (trackingMap) { trackingMap.remove(); trackingMap = null; routingControl = null; mechanicMarker = null; customerMarker = null; }
+    trackingMap = L.map('trackingMap', {
+        center: [activeRequest.latitude, activeRequest.longitude], zoom: 13,
+        fadeAnimation: true,
+        zoomAnimation: true,
+        markerZoomAnimation: true,
+        inertia: true,
+        inertiaDeceleration: 3000,
+        zoomSnap: 0.5,
+        wheelDebounceTime: 60,
+        tap: false
+    });
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        subdomains: 'abcd',
+        maxZoom: 20,
+        keepBuffer: 4,
+        updateWhenIdle: false,
+        updateWhenZooming: false
+    }).addTo(trackingMap);
+    const custIcon = L.divIcon({
+        html: `<div style="position:relative;width:44px;height:44px;">
+                 <div style="position:absolute;inset:0;border-radius:50%;background:rgba(40,167,69,0.25);animation:pulse-ring 2s ease-out infinite;"></div>
+                 <div style="background:linear-gradient(135deg,#28a745,#20c997);width:44px;height:44px;border-radius:50%;border:3px solid white;box-shadow:0 4px 15px rgba(40,167,69,0.6);display:flex;align-items:center;justify-content:center;color:white;font-size:20px;position:relative;z-index:1;"><i class="fas fa-user"></i></div>
+               </div>`,
+        className:'customer-marker', iconSize:[44,44], iconAnchor:[22,44]
+    });
+    customerMarker = L.marker([activeRequest.latitude, activeRequest.longitude], { icon:custIcon, zIndexOffset:500 })
+        .addTo(trackingMap).bindPopup('<b>Your Location</b>');
+    if (lastMechanicLocation) updateTrackingMap(lastMechanicLocation);
+    else trackingMap.setView([activeRequest.latitude, activeRequest.longitude], 14, { animate:true, duration:0.8 });
+    isTrackingMapInitialized = true;
+    setTimeout(() => { if (trackingMap) trackingMap.invalidateSize({ animate:true }); }, 300);
+}
+
+function updateTrackingMap(mechLoc) {
+    lastMechanicLocation = mechLoc;
+    if (!trackingMap) { initTrackingMap(); return; }
+    const mechIcon = L.divIcon({
+        html: `<div style="background:linear-gradient(135deg,#0066ff,#004acc);width:44px;height:44px;border-radius:50%;border:3px solid white;box-shadow:0 0 0 4px rgba(0,102,255,0.25),0 4px 15px rgba(0,102,255,0.5);display:flex;align-items:center;justify-content:center;color:white;font-size:20px;"><i class="fas fa-user-cog"></i></div>`,
+        className:'mechanic-marker', iconSize:[44,44], iconAnchor:[22,44]
+    });
+    const newLL = [mechLoc.latitude, mechLoc.longitude];
+    if (!mechanicMarker) {
+        mechanicMarker = L.marker(newLL, { icon:mechIcon, zIndexOffset:1000 })
+            .addTo(trackingMap)
+            .bindPopup(`<b><i class="fas fa-user-cog"></i> Your Mechanic</b><br>Last seen: ${timeAgo(mechLoc.timestamp)}`);
+    } else {
+        animateMarkerTo(mechanicMarker, newLL, 800);
+        mechanicMarker.setPopupContent(`<b><i class="fas fa-user-cog"></i> Your Mechanic</b><br>Last seen: ${timeAgo(mechLoc.timestamp)}`);
+    }
+    const now = Date.now();
+    if (now - lastRouteUpdate < ROUTE_UPDATE_THROTTLE) return;
+    if (lastMechanicLocationForDistance) {
+        const moved = calculateDistance(lastMechanicLocationForDistance.latitude, lastMechanicLocationForDistance.longitude,
+                                        mechLoc.latitude, mechLoc.longitude) * 1000;
+        if (moved < ROUTE_DIST_THRESHOLD) return;
+    }
+    lastRouteUpdate = now;
+    lastMechanicLocationForDistance = mechLoc;
+    updateRoute(mechLoc.latitude, mechLoc.longitude);
+}
+
+function updateRoute(mLat, mLng) {
+    if (!trackingMap || !activeRequest) return;
+    const waypoints = [L.latLng(mLat, mLng), L.latLng(activeRequest.latitude, activeRequest.longitude)];
+    if (routingControl) {
+        try { routingControl.setWaypoints(waypoints); return; }
+        catch { try { trackingMap.removeControl(routingControl); } catch {} routingControl = null; }
+    }
+    try {
+        routingControl = L.Routing.control({
+            waypoints, routeWhileDragging:false, showAlternatives:false,
+            lineOptions:{ styles:[{ color:'#0066ff', weight:6, opacity:0.8 }] },
+            show:false, addWaypoints:false, fitSelectedRoutes:false
+        }).addTo(trackingMap);
+        routingControl.on('routesfound', e => {
+            const s = e.routes[0].summary;
+            const dEl = document.getElementById('distanceValue');
+            const eEl = document.getElementById('etaValue');
+            if (dEl) dEl.textContent = (s.totalDistance/1000).toFixed(1) + ' km';
+            if (eEl) eEl.textContent = Math.round(s.totalTime/60) + ' min';
+            if (activeRequest && activeRequest.id) {
+                database.ref('customer_requests/' + activeRequest.id).update({
+                    currentDistance: (s.totalDistance/1000).toFixed(1),
+                    currentETA: Math.round(s.totalTime/60),
+                    estimatedArrival: Date.now() + s.totalTime*1000
+                }).catch(() => {});
+            }
+            if (!firstRouteCalculated) {
+                trackingMap.flyToBounds(L.latLngBounds(waypoints), { padding:[50,50], maxZoom:15, duration:1.2 });
+                firstRouteCalculated = true;
+            }
+        });
+        routingControl.on('routingerror', e => console.warn('Routing error:', e.error));
+    } catch (e) { console.error('Route error:', e); }
+}
+
+function animateMarkerTo(marker, newLL, dur) {
+    const start = marker.getLatLng(), t0 = performance.now();
+    function step(now) {
+        const t = Math.min((now - t0) / dur, 1);
+        const e = t < 0.5 ? 2*t*t : -1+(4-2*t)*t;
+        marker.setLatLng([start.lat + (newLL[0]-start.lat)*e, start.lng + (newLL[1]-start.lng)*e]);
+        if (t < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+}
+
+// =====================================================
+// CANCEL / REFRESH / CENTER
+// =====================================================
+function cancelRequest() {
+    if (!currentRequestId) return;
+    if (!confirm('Are you sure you want to cancel this repair request?')) return;
+    showLoading('Cancelling...');
+    database.ref('customer_requests/' + currentRequestId).once('value').then(snap => {
+        const req     = snap.val() || {};
+        const mechId  = req.assignedTo || null;
+        const shopId  = req.shopId    || null;
+        const cName   = req.customerName || 'Customer';
+        const now     = Date.now();
+        const prevId  = currentRequestId;
+        return database.ref('customer_requests/' + prevId).update({
+            status:'cancelled_by_customer', cancelledAt:now, cancelledBy:'customer'
+        }).then(() => {
+            hideLoading();
+            showToast('success','Cancelled','Your repair request has been cancelled.');
+            activeRequest = null; currentRequestId = null;
+            database.ref('customer_requests/' + prevId).off();
+            database.ref('mechanic_locations').off();
+            database.ref('active_jobs').off();
+            switchTab('new-request');
+            if (mechId) {
+                database.ref('active_jobs/'+mechId+'/'+prevId+'/status').set('cancelled_by_customer').catch(() => {});
+                database.ref('active_jobs/'+mechId+'/'+prevId+'/cancelledAt').set(now).catch(() => {});
+                database.ref('notifications/'+mechId).push({
+                    type:'job_cancelled_by_customer', title:'Job Cancelled by Customer',
+                    body: cName + ' has cancelled this repair request.',
+                    requestId:prevId, timestamp:now, read:false
+                }).catch(() => {});
+            }
+            if (shopId) {
+                database.ref('notifications/'+shopId).push({
+                    type:'job_cancelled_by_customer', title:'Customer Cancelled Request',
+                    body: cName + ' cancelled the repair request.' + (mechId ? ' Mechanic notified.' : ''),
+                    requestId:prevId, mechanicId:mechId||'', timestamp:now, read:false
+                }).catch(() => {});
+            }
+        });
+    }).catch(err => {
+        hideLoading();
+        console.error('Cancel error:', err);
+        showToast('error','Cancel Failed','Could not cancel. Please try again.');
+    });
+}
+
+function refreshRequest() {
+    if (!currentRequestId) return;
+    showLoading('Refreshing...');
+    database.ref('customer_requests/' + currentRequestId).once('value')
+        .then(snap => {
+            hideLoading();
+            if (snap.exists()) {
+                activeRequest = { ...snap.val(), id:currentRequestId };
+                renderActiveRequest();
+                showToast('success','Refreshed','Status updated.');
+            }
+        }).catch(() => { hideLoading(); showToast('error','Error','Could not refresh.'); });
+}
+
+function centerMap() {
+    if (!trackingMap || !activeRequest) return;
+    if (lastMechanicLocation) {
+        trackingMap.flyToBounds(L.latLngBounds(
+            [activeRequest.latitude, activeRequest.longitude],
+            [lastMechanicLocation.latitude, lastMechanicLocation.longitude]
+        ), { padding:[60,60], maxZoom:15, duration:1.2 });
+    } else {
+        trackingMap.flyTo([activeRequest.latitude, activeRequest.longitude], 15, { duration:1.0 });
+    }
+}
+
+// =====================================================
+// CLEANUP
+// =====================================================
+function cleanupListeners() {
+    if (activeRequestListener && currentRequestId) database.ref('customer_requests/' + currentRequestId).off();
+    if (mechanicLocationListener) database.ref('mechanic_locations').off();
+    if (mechanicStatusListener) database.ref('active_jobs').off();
+    if (watchPositionId) { navigator.geolocation.clearWatch(watchPositionId); watchPositionId = null; }
+    if (trackingMap) { trackingMap.remove(); trackingMap = null; }
+    routingControl = null; isTrackingMapInitialized = false; firstRouteCalculated = false;
+    lastRouteUpdate = 0; lastMechanicLocationForDistance = null;
+    mechanicMarker = null; customerMarker = null; activeRequest = null; currentRequestId = null;
+}
+
+// =====================================================
+// RESET FORM
+// =====================================================
+function resetForm() {
+    if (currentRequestId) return;
+    repairForm.reset();
+    locationInfo.classList.remove('active');
+    locationPicker.innerHTML = `<i class="fas fa-map-marker-alt"></i><h3>Click to Detect Your Location</h3><p>We'll find the nearest mechanics to you</p>`;
+    document.querySelectorAll('.repair-chip').forEach(c => { c.classList.remove('checked'); c.querySelector('input').checked = false; });
+    document.querySelectorAll('.urgency-btn').forEach(b => b.classList.remove('selected'));
+    selectedUrgency = ''; selectedRepairTypes = []; selectedShop = null; nearbyShops = [];
+    document.getElementById('urgencyLevel').value = '';
+    if (userMarker && repairMap) { repairMap.removeLayer(userMarker); userMarker = null; }
+    shopMarkers.forEach(m => { try { repairMap.removeLayer(m); } catch {} });
+    shopMarkers = [];
+    shopsList.innerHTML = `<div style="text-align:center;padding:2rem;color:#666;"><i class="fas fa-map-marker-alt" style="font-size:2rem;color:#0066ff;margin-bottom:1rem;"></i><p>Click "Find Near Me" to see nearby service centers</p></div>`;
+    if (repairMap) repairMap.setView([20.5937, 78.9629], 5, { animate:false });
+}
+
+function refreshNearbyShops() {
+    if (currentLocation) loadNearbyShops(currentLocation.latitude, currentLocation.longitude);
+    else getCurrentLocation();
+}
+
+// =====================================================
+// UTILITIES
+// =====================================================
+function calculateDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371, dL = (lat2-lat1)*Math.PI/180, dO = (lon2-lon1)*Math.PI/180;
+    const a = Math.sin(dL/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dO/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+function getStatusText(s) {
+    const m = { pending:'Pending', accepted:'Accepted', assigned:'Assigned', mechanic_accepted:'Mechanic Accepted',
+                on_the_way:'On The Way', arrived:'Arrived', in_progress:'In Progress',
+                completed:'Completed', rejected:'Rejected', cancelled_by_customer:'Cancelled', cancelled_by_admin:'Cancelled by Shop' };
+    return m[s] || s;
+}
+function getRepairTypeName(k) {
+    const m = { engine:'Engine Issue', battery:'Battery Dead', tyre:'Flat Tyre', brakes:'Brake Issue',
+                overheating:'Overheating', fuel:'Out of Fuel', electrical:'Electrical', ac_repair:'A/C Issue',
+                transmission:'Transmission', other:'Other' };
+    return m[k] || k;
+}
+function getUrgencyColor(u) {
+    return { low:'#28a745', medium:'#ffc107', high:'#fd7e14', critical:'#dc3545' }[u] || '#666';
+}
+function escapeHtml(t) {
+    if (!t) return '';
+    const d = document.createElement('div'); d.textContent = t; return d.innerHTML;
+}
+function truncateText(t, n) { if (!t || t.length <= n) return t||''; return t.substring(0,n)+'...'; }
+function timeAgo(ts) {
+    if (!ts) return 'Unknown';
+    const d = Math.floor((Date.now()-ts)/1000);
+    if (d < 60) return 'Just now';
+    if (d < 3600) return Math.floor(d/60)+' min ago';
+    if (d < 86400) return Math.floor(d/3600)+' hours ago';
+    return new Date(ts).toLocaleDateString();
+}
+
+// ===== TOAST =====
+function showToast(type, title, message) {
+    toast.className = 'toast';
+    toast.classList.add(type);
+    const iconEl = toast.querySelector('i');
+    const icons = { success:'fa-check-circle', error:'fa-exclamation-circle', info:'fa-info-circle', warning:'fa-exclamation-triangle' };
+    if (iconEl) iconEl.className = `fas ${icons[type]||'fa-info-circle'}`;
+    document.getElementById('toastTitle').textContent   = title;
+    document.getElementById('toastMessage').textContent = message;
+    toast.classList.add('show');
+    setTimeout(hideToast, 5000);
+}
+function hideToast() { toast.classList.remove('show'); }
+
+function showLoading(msg = 'Loading...') { document.getElementById('loadingText').textContent = msg; loadingOverlay.classList.add('active'); }
+function hideLoading() { loadingOverlay.classList.remove('active'); }
+
+
+// ===== REVIEW SYSTEM =====
+let shopRatingValue = 0, mechanicRatingValue = 0, reviewRequestId = null, reviewRequestData = null;
+
+function initStarRatings() {
+    setupStars('shopStarRating', v => { shopRatingValue = v; updateRatingLabel('shopRatingLabel', v); });
+    setupStars('mechanicStarRating', v => { mechanicRatingValue = v; updateRatingLabel('mechanicRatingLabel', v); });
+}
+function setupStars(id, cb) {
+    const cont = document.getElementById(id); if (!cont) return;
+    const stars = cont.querySelectorAll('.star');
+    stars.forEach(s => {
+        s.addEventListener('click', () => { const v = parseInt(s.dataset.value); stars.forEach((x,i) => x.classList.toggle('active', i<v)); cb(v); });
+        s.addEventListener('mouseenter', () => { const v = parseInt(s.dataset.value); stars.forEach((x,i) => x.style.color = i<v?'#ffc107':'#ddd'); });
+    });
+    cont.addEventListener('mouseleave', () => { stars.forEach((s,i) => { s.style.color=''; }); });
+}
+function updateRatingLabel(id, v) {
+    const labels = ['','Poor','Fair','Good','Very Good','Excellent!'];
+    const el = document.getElementById(id); if (el) el.textContent = labels[v]||'Tap to rate';
+}
+function showReviewModal(reqId, reqData) {
+    reviewRequestId = reqId; reviewRequestData = reqData;
+    shopRatingValue = 0; mechanicRatingValue = 0;
+    document.querySelectorAll('#reviewModalOverlay .star').forEach(s => s.classList.remove('active'));
+    document.getElementById('reviewComment').value = '';
+    document.getElementById('shopRatingLabel').textContent    = 'Tap to rate';
+    document.getElementById('mechanicRatingLabel').textContent = 'Tap to rate';
+    const mName = (reqData && (reqData.assignedToName || (reqData.mechanicDetails && reqData.mechanicDetails.name))) || 'Mechanic';
+    document.getElementById('reviewMechanicName').textContent = mName;
+    const mSec = document.getElementById('mechanicRatingSection');
+    if (mSec) mSec.style.display = reqData && reqData.assignedTo ? 'block' : 'none';
+    document.getElementById('reviewModalOverlay').classList.add('active');
+    initStarRatings();
+}
+function skipReview() { document.getElementById('reviewModalOverlay').classList.remove('active'); }
+function submitReview() {
+    if (shopRatingValue === 0) { showToast('warning','Rating Required','Please rate the service center.'); return; }
+    const comment = document.getElementById('reviewComment').value.trim();
+    const data = {
+        requestId     : reviewRequestId,
+        customerId    : currentUser ? currentUser.uid : null,
+        customerName  : reviewRequestData ? reviewRequestData.customerName : 'Customer',
+        shopId        : reviewRequestData ? reviewRequestData.shopId : null,
+        shopName      : reviewRequestData ? reviewRequestData.shopName : null,
+        mechanicId    : reviewRequestData ? reviewRequestData.assignedTo : null,
+        mechanicName  : reviewRequestData ? (reviewRequestData.assignedToName || null) : null,
+        shopRating    : shopRatingValue,
+        mechanicRating: reviewRequestData && reviewRequestData.assignedTo ? mechanicRatingValue : null,
+        comment       : comment || null,
+        timestamp     : Date.now(),
+        serviceType   : 'repair',
+        vehicleType   : reviewRequestData ? reviewRequestData.vehicleType : null,
+        vehicleNumber : reviewRequestData ? reviewRequestData.vehicleNumber : null,
+        repairTypes   : reviewRequestData ? reviewRequestData.repairTypes : null
+    };
+    showLoading('Submitting review...');
+    const ps = [
+        database.ref('reviews/requests/' + reviewRequestId).set(data),
+        ...(data.shopId ? [database.ref('reviews/shops/'+data.shopId+'/'+reviewRequestId).set(data)] : []),
+        ...(data.mechanicId && mechanicRatingValue > 0 ? [database.ref('reviews/mechanics/'+data.mechanicId+'/'+reviewRequestId).set(data)] : []),
+        database.ref('customer_requests/' + reviewRequestId).update({ reviewed:true, reviewTimestamp:Date.now(), reviewedShopRating:shopRatingValue })
+    ];
+    Promise.all(ps)
+        .then(() => { hideLoading(); document.getElementById('reviewModalOverlay').classList.remove('active'); showToast('success','Thank You!','Your review has been submitted.'); if (activeRequest) { activeRequest.reviewed = true; activeRequest.reviewedShopRating = shopRatingValue; renderActiveRequest(); } })
+        .catch(err => { hideLoading(); console.error('Review error:', err); showToast('error','Failed','Could not submit review.'); });
+}
+
+// ===== EXPOSE GLOBALS =====
+window.getCurrentLocation = getCurrentLocation;
+window.refreshNearbyShops = refreshNearbyShops;
+window.selectShop         = selectShop;
+window.switchTab          = switchTab;
+window.cancelRequest      = cancelRequest;
+window.refreshRequest     = refreshRequest;
+window.centerMap          = centerMap;
+window.resetForm          = resetForm;
+window.toggleMenu         = toggleMenu;
+window.searchManualLocation = searchManualLocation;
+window.skipReview         = skipReview;
+window.submitReview       = submitReview;
+window.showReviewModal    = showReviewModal;
+window.selectUrgency      = selectUrgency;
+
+window.addEventListener('beforeunload', cleanupListeners);
+
+// ── Profile dropdown & hamburger ──────────────────────────────────────────
+function toggleProfileDropdown() {
+    const dd = document.getElementById('profileDropdown');
+    dd.style.display = dd.style.display === 'block' ? 'none' : 'block';
+}
+document.addEventListener('click', function(e) {
+    const pc = document.getElementById('profileContainer');
+    if (pc && !pc.contains(e.target)) {
+        const dd = document.getElementById('profileDropdown');
+        if (dd) dd.style.display = 'none';
+    }
+});
+function logout() { auth.signOut().then(() => { window.location.href = 'index.html'; }); }
+function toggleMenu() {
+    const nav   = document.getElementById('navLinks');
+    const ham   = document.getElementById('hamburger');
+    const auth  = document.getElementById('authButtons');
+    const open  = nav ? nav.classList.toggle('mob-open') : false;
+    if (ham)  ham.classList.toggle('mob-open', open);
+    if (auth) auth.classList.toggle('mob-open', open);
+}
+
+
+    // ── Populate profile dropdown when logged in ──────────────────────────
+    auth.onAuthStateChanged(function(user) {
+        const pc   = document.getElementById('profileContainer');
+        const auth = document.getElementById('authButtons');
+        if (!pc) return;
+        if (user) {
+            pc.style.display   = 'flex';
+            pc.classList.add('logged-in');
+            if (auth) auth.style.display = 'none';
+            database.ref('users/' + user.uid).once('value').then(function(s) {
+                const d   = s.val() || {};
+                const nm  = d.name || d.fullName || d.displayName || user.displayName || (user.email ? user.email.split('@')[0] : 'User');
+                const ph  = d.phone || d.phoneNumber || d.mobile || 'Not provided';
+                const loc = d.location || d.address || d.city || 'Not provided';
+                const un  = document.getElementById('userName');
+                const ue  = document.getElementById('userEmail');
+                const up  = document.getElementById('userPhone');
+                const ul  = document.getElementById('userLocation');
+                if (un) un.textContent  = nm;
+                if (ue) ue.textContent  = user.email || d.email || '—';
+                if (up) up.textContent  = ph;
+                if (ul) ul.textContent  = loc;
+                if (user.photoURL) {
+                    const pi = document.getElementById('profileImage');
+                    const di = document.getElementById('dropdownProfileImage');
+                    if (pi) pi.src = user.photoURL;
+                    if (di) di.src = user.photoURL;
+                }
+            });
+        } else {
+            pc.style.display = 'none';
+            pc.classList.remove('logged-in');
+            if (auth) auth.style.display = 'flex';
+        }
+    });
+
+</script>
+</body>
+</html>

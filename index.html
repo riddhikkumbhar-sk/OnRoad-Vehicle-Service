@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OnRoadAssist - Emergency Vehicle Assistance</title>
+    
+    <!-- Add Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <link rel="stylesheet" href="./style/index.css">
+
+    <!-- Mobile responsive additions only — does not change any desktop styling -->
+    <style>
+        @media (max-width: 768px) {
+
+            /* Nav */
+            nav .nav-links {
+                display: none;
+                flex-direction: column;
+                width: 100%;
+                background: #fff;
+                padding: 0.5rem 0 1rem;
+                order: 4;
+                border-top: 1px solid #eee;
+            }
+            nav .nav-links.mob-open { display: flex; }
+            nav .nav-links li { border-bottom: 1px solid #f2f2f2; }
+            nav .nav-links a { display: block; padding: 0.75rem 1.2rem; }
+
+            nav .auth-buttons { display: none; }
+            nav .auth-buttons.mob-open {
+                display: flex;
+                width: 100%;
+                order: 5;
+                padding: 0.5rem 1rem 1rem;
+                gap: 0.5rem;
+            }
+            nav .auth-buttons.mob-open a { flex: 1; }
+            nav .auth-buttons.mob-open button { width: 100%; }
+
+            /* Keep profile icon visible on mobile when logged in */
+            .profile-container { display: none; }
+            .profile-container.logged-in { display: flex !important; }
+
+            .hamburger {
+                display: flex !important;
+                cursor: pointer;
+            }
+            .hamburger.mob-open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+            .hamburger.mob-open span:nth-child(2) { opacity: 0; }
+            .hamburger.mob-open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+            .hamburger span { transition: all 0.25s; }
+
+            /* Hero */
+            .hero { padding: 100px 1.2rem 3rem; text-align: center; }
+            .hero-content h1 { font-size: 1.55rem; line-height: 1.3; }
+            .hero-content p  { font-size: 0.95rem; }
+
+            /* About */
+            .about { padding: 2rem 1.2rem; }
+            .about-content { padding: 1.5rem; }
+            .about-content h2 { font-size: 1.4rem; }
+            .about-content p  { font-size: 0.92rem; }
+
+            /* Services */
+            .services { padding: 2.5rem 1.2rem; }
+            .services-grid {
+                grid-template-columns: 1fr 1fr !important;
+                gap: 1rem;
+            }
+            .service-card { padding: 1.2rem 1rem; }
+            .service-icon  { font-size: 2rem; }
+            .service-card h3 { font-size: 0.92rem; }
+            .service-card p  { font-size: 0.8rem; }
+
+            /* How It Works */
+            .how-it-works { padding: 2.5rem 1.2rem; }
+            .steps-container {
+                flex-direction: column !important;
+                align-items: center;
+                gap: 1.5rem;
+            }
+            .step { width: 100% !important; max-width: 100%; }
+
+            /* Testimonials */
+            .testimonials { padding: 2.5rem 1.2rem; }
+            .testimonials-grid {
+                grid-template-columns: 1fr !important;
+                gap: 1rem;
+            }
+
+            /* Contact */
+            .contact { padding: 2.5rem 1.2rem; }
+            .contact-container {
+                flex-direction: column !important;
+                gap: 2rem;
+            }
+            .contact-info,
+            .contact-form { width: 100% !important; }
+            .contact-form input,
+            .contact-form textarea { width: 100%; box-sizing: border-box; }
+
+            /* Footer */
+            footer { padding: 2rem 1.2rem 1rem; }
+            .footer-content {
+                flex-direction: column !important;
+                gap: 1.5rem;
+            }
+
+            /* Section title */
+            .section-title { font-size: 1.5rem; }
+
+            /* Modal */
+            .modal-content { margin: 1rem; padding: 1.5rem; }
+        }
+
+        @media (max-width: 400px) {
+            .services-grid { grid-template-columns: 1fr !important; }
+            .hero-content h1 { font-size: 1.3rem; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav>
+        <div class="logo">OnRoadAssist</div>
+        <ul class="nav-links" id="navLinks">
+            <li><a href="#home"         onclick="closeMob()">Home</a></li>
+            <li><a href="#services"     onclick="closeMob()">Services</a></li>
+            <li><a href="#how"          onclick="closeMob()">How It Works</a></li>
+            <li><a href="#testimonials" onclick="closeMob()">Reviews</a></li>
+            <li><a href="#contact"      onclick="closeMob()">Contact</a></li>
+        </ul>
+        <div class="auth-buttons" id="authButtons">
+           <a href="login.html"><button class="btn-login">Login</button></a>
+           <a href="login.html"><button class="btn-signup">Sign Up</button></a>
+        </div>
+        <div id="profileContainer" style="display:none; position:relative; align-items:center;">
+            <!-- Profile icon -->
+            <div onclick="toggleProfileDropdown()" style="
+                width:40px; height:40px; border-radius:50%; overflow:hidden;
+                cursor:pointer; border:2px solid #0066ff;
+                display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+                     alt="Profile" id="profileImage"
+                     style="width:100%;height:100%;object-fit:cover;">
+            </div>
+
+            <!-- Dropdown -->
+            <div id="profileDropdown" style="
+                display:none; position:absolute; top:calc(100% + 10px); right:0;
+                width:280px; background:#fff; border-radius:14px;
+                box-shadow:0 8px 32px rgba(0,0,0,0.18); border:1px solid #e8e8e8;
+                z-index:9999; overflow:hidden;">
+
+                <!-- Avatar + name row -->
+                <div style="display:flex;align-items:center;gap:0.8rem;padding:1.1rem 1rem 1rem;background:#f8f9ff;border-bottom:1px solid #eee;">
+                    <div style="width:52px;height:52px;border-radius:50%;overflow:hidden;border:2px solid #0066ff;flex-shrink:0;">
+                        <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+                             id="dropdownProfileImage"
+                             style="width:100%;height:100%;object-fit:cover;">
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <div id="userName" style="font-weight:700;font-size:0.95rem;color:#1a1a2e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</div>
+                        <div style="display:inline-block;margin-top:3px;background:#e8f0ff;color:#0066ff;font-size:0.7rem;font-weight:600;padding:2px 8px;border-radius:10px;">Customer</div>
+                    </div>
+                </div>
+
+                <!-- Info rows -->
+                <div style="padding:0.8rem 1rem 0.4rem;">
+                    <div style="display:flex;align-items:flex-start;gap:0.6rem;padding:0.5rem 0;border-bottom:1px solid #f5f5f5;">
+                        <span style="font-size:1rem;margin-top:1px;">📧</span>
+                        <div>
+                            <div style="font-size:0.72rem;color:#999;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Email</div>
+                            <div id="userEmail" style="font-size:0.88rem;color:#333;word-break:break-all;">—</div>
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:flex-start;gap:0.6rem;padding:0.5rem 0;border-bottom:1px solid #f5f5f5;">
+                        <span style="font-size:1rem;margin-top:1px;">📱</span>
+                        <div>
+                            <div style="font-size:0.72rem;color:#999;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Phone</div>
+                            <div id="userPhone" style="font-size:0.88rem;color:#333;">—</div>
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:flex-start;gap:0.6rem;padding:0.5rem 0;">
+                        <span style="font-size:1rem;margin-top:1px;">📍</span>
+                        <div>
+                            <div style="font-size:0.72rem;color:#999;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Location</div>
+                            <div id="userLocation" style="font-size:0.88rem;color:#333;">—</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Logout -->
+                <div style="padding:0.5rem 1rem 1rem;">
+                    <button onclick="logout()" style="
+                        width:100%; padding:0.65rem;
+                        background:#fff0f0; color:#d32f2f;
+                        border:1.5px solid #ffcdd2; border-radius:8px;
+                        font-weight:700; font-size:0.88rem;
+                        cursor:pointer; font-family:inherit;">
+                        🚪 Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="hamburger" id="hamburger" onclick="toggleMob()">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero" id="home">
+        <div class="hero-content">
+            <h1>🚗 Stuck on the Road? We're Just a Tap Away!</h1>
+            <p>Get instant help from nearby mechanics, tow trucks, or fuel delivery partners. Real-time assistance anytime, anywhere.</p>
+            <button class="btn-primary" onclick="scrollToSection('services')">Request Help Now</button>
+        </div>
+    </section>
+
+    <!-- About Section -->
+    <section class="about">
+        <div class="about-content">
+            <h2>About OnRoadAssist</h2>
+            <p>Our On-Road Vehicle Assistance System connects stranded drivers with verified mechanics and service providers in real-time using GPS technology. Whether you're facing a breakdown, puncture, fuel shortage, or need emergency support, we're your trusted partner on the road.</p>
+            <p>With rapid response times and professional service providers, we ensure you're never alone when facing vehicle emergencies.</p>
+        </div>
+    </section>
+
+    <!-- Services Section -->
+    <section class="services" id="services">
+        <h2 class="section-title">Our Services</h2>
+        <div class="services-grid">
+            <div class="service-card" onclick="checkAuth('Towing Service')">
+                <div class="service-icon">🚗</div>
+                <h3>Towing Service</h3>
+                <p>Quick and safe towing to the nearest service center or your destination.</p>
+                <a href="./towing.html"> <button class="btn-secondary">Book Now</button></a>
+            </div>
+            <div class="service-card" onclick="checkAuth('Mechanical Repair')">
+                <div class="service-icon">🧰</div>
+                <h3>Mechanical Repair</h3>
+                <p>Expert mechanics for on-road repairs and vehicle troubleshooting.</p>
+              <a href="./mechanic_repair.html"> <button class="btn-secondary">Book Now</button></a>
+            </div>
+            <div class="service-card" onclick="checkAuth('Fuel Delivery')">
+                <div class="service-icon">⛽</div>
+                <h3>Fuel Delivery</h3>
+                <p>Run out of fuel? We'll deliver fuel to your exact location quickly.</p>
+                  <a href="./fuel_service.html"> <button class="btn-secondary">Book Now</button></a>
+    
+            </div>
+            <div class="service-card" onclick="checkAuth('Battery Jump Start')">
+                <div class="service-icon">🔋</div>
+                <h3>Battery Jump Start</h3>
+                <p>Professional battery jump-start service for instant vehicle recovery.</p>
+                <a href="./battery_service.html"> <button class="btn-secondary">Book Now</button></a>
+            </div>
+            <div class="service-card" onclick="checkAuth('Tyre Replacement')">
+                <div class="service-icon">🛞</div>
+                <h3>Tyre Replacement</h3>
+                <p>On-the-spot puncture repair and tyre replacement services.</p>
+                  <a href="./tyre_replacement.html"> <button class="btn-secondary">Book Now</button></a>
+            </div>
+            <!-- CHANGED: Vehicle Tracking replaced with AC & Electrical Repair -->
+            <div class="service-card" onclick="checkAuth('AC & Electrical Repair')">
+                <div class="service-icon">❄️</div>
+                <h3>AC & Electrical</h3>
+                <p>AC issues, electrical faults and wiring problems resolved on the spot by experts.</p>
+                  <a href="./AC_Electrical_issue.html"> <button class="btn-secondary">Book Now</button></a>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="how-it-works" id="how">
+        <h2 class="section-title">How It Works</h2>
+        <div class="steps-container">
+            <div class="step">
+                <div class="step-number">1</div>
+                <h3>Request Help</h3>
+                <p>Enter your location or auto-detect via GPS. Describe your vehicle issue in detail.</p>
+            </div>
+            <div class="step">
+                <div class="step-number">2</div>
+                <h3>We Find Help</h3>
+                <p>Our system locates the nearest available mechanic or service provider instantly.</p>
+            </div>
+            <div class="step">
+                <div class="step-number">3</div>
+                <h3>Help Arrives</h3>
+                <p>Real-time tracking until service completion. Get instant notifications every step.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Testimonials — live from Firebase, fallback to static if empty -->
+    <section class="testimonials" id="testimonials">
+        <h2 class="section-title">Customer Reviews</h2>
+        <div class="testimonials-grid" id="testimonialsGrid">
+            <!-- skeleton placeholders while Firebase loads -->
+            <div class="testimonial-card" style="opacity:.35;">
+                <div class="stars">★★★★★</div>
+                <p>Loading reviews...</p>
+                <div class="testimonial-author">&nbsp;</div>
+            </div>
+            <div class="testimonial-card" style="opacity:.35;">
+                <div class="stars">★★★★★</div>
+                <p>Loading reviews...</p>
+                <div class="testimonial-author">&nbsp;</div>
+            </div>
+            <div class="testimonial-card" style="opacity:.35;">
+                <div class="stars">★★★★★</div>
+                <p>Loading reviews...</p>
+                <div class="testimonial-author">&nbsp;</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Contact Section -->
+    <section class="contact" id="contact">
+        <div class="contact-container">
+            <div class="contact-info">
+                <h3>Get in Touch</h3>
+                <div class="contact-item">
+                    <span>📞</span>
+                    <div>
+                        <strong>Emergency Helpline:</strong>
+                        <p>+91-9666</p>
+                    </div>
+                </div>
+                <div class="contact-item">
+                    <span>📧</span>
+                    <div>
+                        <strong>Email:</strong>
+                        <p>ridh@onroadassist.com</p>
+                    </div>
+                </div>
+                <div class="contact-item">
+                    <span>💬</span>
+                    <div>
+                        <strong>WhatsApp Support:</strong>
+                        <p>+91-8149692792</p>
+                    </div>
+                </div>
+                <div class="contact-item">
+                    <span>📍</span>
+                    <div>
+                        <strong>Available In:</strong>
+                        <p>All Major Cities & Highways</p>
+                    </div>
+                </div>
+            </div>
+            <!-- CHANGED: added IDs to inputs, button calls sendMessage() -->
+            <div class="contact-form">
+                <h3>Send us a Message</h3>
+                <input type="text"  id="msgName"    placeholder="Your Name"    required>
+                <input type="email" id="msgEmail"   placeholder="Your Email"   required>
+                <input type="text"  id="msgSubject" placeholder="Subject"      required>
+                <textarea           id="msgBody"    placeholder="Your Message" rows="4" required></textarea>
+                <button class="btn-submit" onclick="sendMessage()">Send Message</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <div class="footer-section">
+                <h4>Quick Links</h4>
+                <ul>
+                    <li><a href="#services">Services</a></li>
+                    <li><a href="#how">How It Works</a></li>
+                    <li><a href="#contact">Contact Us</a></li>
+                </ul>
+            </div>
+            <div class="footer-section">
+                <h4>Legal</h4>
+                <ul>
+                    <li><a href="#">Privacy Policy</a></li>
+                    <li><a href="#">Terms & Conditions</a></li>
+                    <li><a href="#">FAQ</a></li>
+                </ul>
+            </div>
+            <div class="footer-section">
+                <h4>Follow Us</h4>
+                <div class="social-icons">
+                    <a href="#">f</a>
+                    <a href="#">𝕏</a>
+                    <a href="#">📸</a>
+                    <a href="#">▶</a>
+                </div>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2025 OnRoadAssist. All rights reserved. | Serving drivers 24/7</p>
+        </div>
+    </footer>
+
+    <!-- Login Modal -->
+    <div class="modal" id="loginModal">
+        <div class="modal-content">
+            <h3>Login Required</h3>
+            <p>You need to be logged in to access this feature. Please login or sign up to continue.</p>
+            <div class="modal-buttons">
+                <button class="modal-btn login"  onclick="redirectToLogin()">Login / Sign Up</button>
+                <button class="modal-btn cancel" onclick="closeModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ── Firebase ──────────────────────────────────────────────────
+        const firebaseConfig = {
+            apiKey:            "AIzaSyCPs_NSfQvk7AkHXBqHlHxLN2L8tMQCmnM",
+            authDomain:        "onroadassest.firebaseapp.com",
+            databaseURL:       "https://onroadassest-default-rtdb.firebaseio.com",
+            projectId:         "onroadassest",
+            storageBucket:     "onroadassest.firebasestorage.app",
+            messagingSenderId: "894270726321",
+            appId:             "1:894270726321:web:39ed2c38dd69449f6d0290"
+        };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db   = firebase.database();
+
+        // ── Auth state ────────────────────────────────────────────────
+        let currentUser = null;
+        auth.onAuthStateChanged(user => {
+            currentUser = user;
+            if (user) {
+                document.getElementById('authButtons').style.display = 'none';
+                document.getElementById('profileContainer').style.display = 'flex';
+                // Populate profile dropdown from DB
+                db.ref('users/' + user.uid).once('value').then(s => {
+                    const d = s.val() || {};
+                    const name = d.name || d.fullName || d.displayName || user.displayName || user.email.split('@')[0] || 'User';
+                    const phone = d.phone || d.phoneNumber || d.mobile || 'Not provided';
+                    const location = d.location || d.address || d.city || 'Not provided';
+                    document.getElementById('userName').textContent    = name;
+                    document.getElementById('userEmail').textContent   = user.email || d.email || '—';
+                    document.getElementById('userPhone').textContent   = phone;
+                    document.getElementById('userLocation').textContent = location;
+                    if (user.photoURL) {
+                        document.getElementById('profileImage').src = user.photoURL;
+                        document.getElementById('dropdownProfileImage').src = user.photoURL;
+                    }
+                });
+            } else {
+                document.getElementById('authButtons').style.display = 'flex';
+                document.getElementById('profileContainer').style.display = 'none';
+            }
+        });
+
+        // ── Mobile hamburger ──────────────────────────────────────────
+        function toggleMob() {
+            const open = document.getElementById('navLinks').classList.toggle('mob-open');
+            document.getElementById('hamburger').classList.toggle('mob-open', open);
+            document.getElementById('authButtons').classList.toggle('mob-open', open);
+        }
+        function closeMob() {
+            document.getElementById('navLinks').classList.remove('mob-open');
+            document.getElementById('hamburger').classList.remove('mob-open');
+            document.getElementById('authButtons').classList.remove('mob-open');
+        }
+
+        // ── Helpers ───────────────────────────────────────────────────
+        function scrollToSection(id) {
+            closeMob();
+            document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+        }
+        function esc(s) {
+            return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
+                            .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        }
+
+        // ── Auth / modal ──────────────────────────────────────────────
+        function checkAuth(service) {
+            if (!currentUser) document.getElementById('loginModal').style.display = 'flex';
+        }
+        function closeModal()      { document.getElementById('loginModal').style.display = 'none'; }
+        function redirectToLogin() { window.location.href = 'login.html'; }
+        function logout()          { auth.signOut().then(() => window.location.reload()); }
+
+        // ── Live reviews from Firebase ────────────────────────────────
+        const FALLBACK = [
+            { stars:5, text:"Fast response and friendly mechanic — saved my day! Highly recommended for emergency breakdowns.", author:"Riddhik Kumbhar" },
+            { stars:5, text:"Amazing service! The towing truck arrived within 15 minutes. Professional and courteous team.",     author:"Kedar Shinde"   },
+            { stars:5, text:"OnRoadAssist is a lifesaver! Got fuel delivery at midnight. They've got my trust for future emergencies.", author:"Ridhshree" }
+        ];
+
+        function renderFallback() {
+            document.getElementById('testimonialsGrid').innerHTML =
+                FALLBACK.map(r => `
+                    <div class="testimonial-card">
+                        <div class="stars">${'★'.repeat(r.stars)}</div>
+                        <p>"${r.text}"</p>
+                        <div class="testimonial-author">- ${r.author}</div>
+                    </div>`).join('');
+        }
+
+        function loadReviews() {
+            db.ref('reviews/requests')
+              .orderByChild('timestamp')
+              .limitToLast(30)
+              .once('value')
+              .then(snap => {
+                  const list = [];
+                  snap.forEach(child => {
+                      const r = child.val();
+                      // only reviews with a real comment and ≥4 stars
+                      if (r && r.comment && r.comment.trim().length > 8
+                          && (r.shopRating >= 4 || r.mechanicRating >= 4)) {
+                          list.push(r);
+                      }
+                  });
+
+                  list.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                  const show = list.slice(0, 6);
+                  if (!show.length) { renderFallback(); return; }
+
+                  document.getElementById('testimonialsGrid').innerHTML = show.map(r => {
+                      const rating = Math.min(Math.round(r.shopRating || r.mechanicRating || 5), 5);
+                      const stars  = '★'.repeat(rating) + '☆'.repeat(5 - rating);
+                      return `
+                          <div class="testimonial-card">
+                              <div class="stars">${stars}</div>
+                              <p>"${esc(r.comment.trim())}"</p>
+                              <div class="testimonial-author">- ${esc(r.customerName || r.userName || 'Customer')}</div>
+                          </div>`;
+                  }).join('');
+              })
+              .catch(() => renderFallback());
+        }
+
+        // ── Contact form → saves to Firebase ─────────────────────────
+        function sendMessage() {
+            const name    = document.getElementById('msgName').value.trim();
+            const email   = document.getElementById('msgEmail').value.trim();
+            const subject = document.getElementById('msgSubject').value.trim();
+            const body    = document.getElementById('msgBody').value.trim();
+
+            if (!name || !email || !body) {
+                alert('Please fill in your name, email and message.');
+                return;
+            }
+
+            const btn = document.querySelector('.btn-submit');
+            btn.textContent = 'Sending…';
+            btn.disabled    = true;
+
+            db.ref('contact_messages').push({
+                name, email, subject,
+                message  : body,
+                timestamp: Date.now(),
+                userId   : currentUser ? currentUser.uid : null
+            })
+            .then(() => {
+                alert("Message sent! We'll get back to you soon.");
+                ['msgName','msgEmail','msgSubject','msgBody']
+                    .forEach(id => document.getElementById(id).value = '');
+            })
+            .catch(() => alert('Failed to send. Please try again.'))
+            .finally(() => { btn.textContent = 'Send Message'; btn.disabled = false; });
+        }
+
+        // ── Profile dropdown toggle (click-based, works on mobile) ──
+        function toggleProfileDropdown() {
+            const dd = document.getElementById('profileDropdown');
+            const isOpen = dd.style.display === 'block';
+            dd.style.display = isOpen ? 'none' : 'block';
+        }
+
+        // Close dropdown when clicking anywhere outside
+        document.addEventListener('click', function(e) {
+            const container = document.getElementById('profileContainer');
+            if (container && !container.contains(e.target)) {
+                const dd = document.getElementById('profileDropdown');
+                if (dd) dd.style.display = 'none';
+            }
+        });
+
+        // ── Init ──────────────────────────────────────────────────────
+        loadReviews();
+    </script>
+</body>
+</html>

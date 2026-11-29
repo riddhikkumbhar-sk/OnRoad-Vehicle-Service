@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OnRoadAssist - Mechanic Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            overflow-x: hidden;
+            background: #f8f9fa;
+        }
+
+        /* Navigation Bar */
+        nav {
+            background: linear-gradient(135deg, #0066ff 0%, #004acc 100%);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(0, 102, 255, 0.2);
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logo::before {
+            content: "🔧";
+            font-size: 2rem;
+        }
+
+        .mechanic-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .mechanic-avatar {
+            width: 40px;
+            height: 40px;
+            background: #ffd700;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #0066ff;
+        }
+
+        .mechanic-name {
+            color: white;
+            font-weight: 600;
+        }
+
+        .availability-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: white;
+            font-weight: 600;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 24px;
+            background: #ccc;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .toggle-switch.active {
+            background: #28a745;
+        }
+
+        .toggle-switch::before {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: all 0.3s ease;
+        }
+
+        .toggle-switch.active::before {
+            left: 28px;
+        }
+
+        .btn-logout {
+            padding: 0.6rem 1.2rem;
+            border: 2px solid white;
+            border-radius: 25px;
+            background: transparent;
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-logout:hover {
+            background: white;
+            color: #0066ff;
+        }
+
+        .hamburger {
+            display: none;
+            flex-direction: column;
+            cursor: pointer;
+            gap: 4px;
+        }
+
+        .hamburger span {
+            width: 25px;
+            height: 3px;
+            background: white;
+            border-radius: 2px;
+            transition: all 0.3s ease;
+        }
+
+        /* Dashboard Layout */
+        .dashboard-container {
+            display: flex;
+            min-height: calc(100vh - 70px);
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 260px;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+            padding: 2rem 0;
+            position: sticky;
+            top: 70px;
+            height: calc(100vh - 70px);
+            overflow-y: auto;
+            transition: all 0.3s ease;
+        }
+
+        .sidebar-menu {
+            list-style: none;
+        }
+
+        .sidebar-menu li {
+            margin-bottom: 0.5rem;
+        }
+
+        .sidebar-menu a {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem 2rem;
+            color: #666;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .sidebar-menu a:hover,
+        .sidebar-menu a.active {
+            background: linear-gradient(135deg, #0066ff 0%, #004acc 100%);
+            color: white;
+            border-left: 4px solid #ffd700;
+        }
+
+        .sidebar-menu .icon {
+            font-size: 1.3rem;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+
+        /* KPI Cards */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .kpi-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 102, 255, 0.2);
+        }
+
+        .kpi-icon {
+            font-size: 2.5rem;
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+        }
+
+        .kpi-icon.active { background: #d1ecf1; }
+        .kpi-icon.pending { background: #fff3cd; }
+        .kpi-icon.earnings { background: #d4edda; }
+        .kpi-icon.rating { background: #f8d7da; }
+
+        .kpi-content h3 {
+            font-size: 2rem;
+            color: #0066ff;
+            margin-bottom: 0.3rem;
+        }
+
+        .kpi-content p {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        /* Section Title */
+        .section-title {
+            font-size: 1.8rem;
+            color: #0066ff;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Job Cards */
+        .jobs-grid {
+            display: grid;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .job-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            border-left: 4px solid #0066ff;
+            transition: all 0.3s ease;
+        }
+
+        .job-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 102, 255, 0.2);
+        }
+
+        .job-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .job-id {
+            font-weight: bold;
+            color: #0066ff;
+            font-size: 1.1rem;
+        }
+
+        .status-badge {
+            padding: 0.3rem 1rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .status-badge.pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-badge.assigned {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .status-badge.on-way {
+            background: #cce7ff;
+            color: #004085;
+        }
+
+        .status-badge.arrived {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-badge.completed {
+            background: #e2e3e5;
+            color: #383d41;
+        }
+
+        .job-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .detail-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #666;
+        }
+
+        .detail-item strong {
+            color: #333;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 0.6rem 1.2rem;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .btn-accept {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-accept:hover {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+
+        .btn-reject {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-reject:hover {
+            background: #c82333;
+            transform: translateY(-2px);
+        }
+
+        .btn-start {
+            background: #0066ff;
+            color: white;
+        }
+
+        .btn-start:hover {
+            background: #004acc;
+            transform: translateY(-2px);
+        }
+
+        .btn-navigate {
+            background: #17a2b8;
+            color: white;
+        }
+
+        .btn-navigate:hover {
+            background: #138496;
+            transform: translateY(-2px);
+        }
+
+        .btn-complete {
+            background: #ffc107;
+            color: #333;
+        }
+
+        .btn-complete:hover {
+            background: #e0a800;
+            transform: translateY(-2px);
+        }
+
+        .btn-view {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-view:hover {
+            background: #5a6268;
+            transform: translateY(-2px);
+        }
+
+        /* Rejection Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .rejection-modal {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            width: 90%;
+            max-width: 500px;
+            transform: translateY(-20px);
+            transition: all 0.3s ease;
+        }
+
+        .modal-overlay.active .rejection-modal {
+            transform: translateY(0);
+        }
+
+        .rejection-modal h3 {
+            color: #0066ff;
+            margin-bottom: 1rem;
+            font-size: 1.5rem;
+        }
+
+        .rejection-modal p {
+            color: #666;
+            margin-bottom: 1.5rem;
+        }
+
+        .reason-textarea {
+            width: 100%;
+            height: 120px;
+            padding: 1rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-family: inherit;
+            resize: vertical;
+            margin-bottom: 1.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .reason-textarea:focus {
+            outline: none;
+            border-color: #0066ff;
+            box-shadow: 0 0 8px rgba(0, 102, 255, 0.2);
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 1rem;
+            justify-content: flex-end;
+        }
+
+        /* Map Container */
+        .map-container {
+            width: 100%;
+            height: 300px;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #e0e0e0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+        }
+
+        /* Profile Form */
+        .form-container {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 0.8rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-family: inherit;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #0066ff;
+            box-shadow: 0 0 8px rgba(0, 102, 255, 0.2);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+        }
+
+        /* Image Upload */
+        .image-upload-area {
+            border: 2px dashed #0066ff;
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+            background: #f0f8ff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .image-upload-area:hover {
+            background: #e6f2ff;
+            border-color: #004acc;
+        }
+
+        .image-upload-area input[type="file"] {
+            display: none;
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            color: #0066ff;
+            margin-bottom: 1rem;
+        }
+
+        /* Table */
+        .data-table {
+            width: 100%;
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .data-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .data-table th {
+            background: linear-gradient(135deg, #0066ff 0%, #004acc 100%);
+            color: white;
+            padding: 1rem;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .data-table td {
+            padding: 1rem;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .data-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        /* Progress Bar */
+        .job-progress {
+            margin: 1rem 0;
+        }
+
+        .progress-steps {
+            display: flex;
+            justify-content: space-between;
+            position: relative;
+            margin-bottom: 1rem;
+        }
+
+        .progress-steps::before {
+            content: '';
+            position: absolute;
+            top: 15px;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: #e0e0e0;
+            z-index: 1;
+        }
+
+        .progress-bar {
+            position: absolute;
+            top: 15px;
+            left: 0;
+            height: 4px;
+            background: #0066ff;
+            z-index: 2;
+            transition: all 0.3s ease;
+        }
+
+        .step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 3;
+        }
+
+        .step-circle {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: #e0e0e0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #666;
+            margin-bottom: 0.5rem;
+        }
+
+        .step.active .step-circle {
+            background: #0066ff;
+            color: white;
+        }
+
+        .step.completed .step-circle {
+            background: #28a745;
+            color: white;
+        }
+
+        .step-label {
+            font-size: 0.8rem;
+            color: #666;
+            text-align: center;
+        }
+
+        .step.active .step-label {
+            color: #0066ff;
+            font-weight: 600;
+        }
+
+        /* Manager Assignment Badge */
+        .manager-assignment {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ff8e8e 100%);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1024px) {
+            .sidebar {
+                width: 220px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .hamburger {
+                display: flex;
+            }
+
+            .mechanic-name {
+                display: none;
+            }
+
+            .sidebar {
+                position: fixed;
+                left: -260px;
+                top: 70px;
+                z-index: 999;
+                transition: left 0.3s ease;
+            }
+
+            .sidebar.active {
+                left: 0;
+            }
+
+            .main-content {
+                padding: 1.5rem;
+            }
+
+            .kpi-grid {
+                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            }
+
+            .job-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .action-buttons {
+                width: 100%;
+            }
+
+            .btn {
+                flex: 1;
+                min-width: 120px;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .modal-actions {
+                flex-direction: column;
+            }
+        }
+
+        @media (max-width: 480px) {
+            nav {
+                padding: 1rem;
+            }
+
+            .logo {
+                font-size: 1.5rem;
+            }
+
+            .main-content {
+                padding: 1rem;
+            }
+
+            .kpi-card {
+                padding: 1rem;
+            }
+
+            .kpi-icon {
+                font-size: 2rem;
+                width: 50px;
+                height: 50px;
+            }
+
+            .kpi-content h3 {
+                font-size: 1.5rem;
+            }
+
+            .section-title {
+                font-size: 1.5rem;
+            }
+
+            .job-card {
+                padding: 1rem;
+            }
+
+            .form-container {
+                padding: 1.5rem;
+            }
+
+            .data-table {
+                overflow-x: auto;
+            }
+        }
+
+        .hamburger.active span:nth-child(1) {
+            transform: rotate(45deg) translate(5px, 5px);
+        }
+
+        .hamburger.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .hamburger.active span:nth-child(3) {
+            transform: rotate(-45deg) translate(7px, -6px);
+        }
+
+        /* Hide sections by default */
+        .content-section {
+            display: none;
+        }
+
+        .content-section.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav>
+        <div class="logo">OnRoadAssist Mechanic</div>
+        <div class="mechanic-info">
+            <div class="availability-toggle">
+                <span>Available</span>
+                <div class="toggle-switch active" id="availabilityToggle"></div>
+            </div>
+            <div class="mechanic-avatar">AS</div>
+            <span class="mechanic-name">Amit Sharma</span>
+            <button class="btn-logout" onclick="window.location.href='index.html'">Logout</button>
+        </div>
+        <div class="hamburger" onclick="toggleSidebar()">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <ul class="sidebar-menu">
+                <li><a href="#" class="active" onclick="showSection('dashboard')"><span class="icon">📊</span> Dashboard</a></li>
+                <li><a href="#" onclick="showSection('assigned-jobs')"><span class="icon">📥</span> Assigned Jobs</a></li>
+                <li><a href="#" onclick="showSection('active-jobs')"><span class="icon">🚗</span> Active Jobs</a></li>
+                <li><a href="#" onclick="showSection('job-history')"><span class="icon">📋</span> Job History</a></li>
+                <li><a href="#" onclick="showSection('earnings')"><span class="icon">💰</span> Earnings</a></li>
+                <li><a href="#" onclick="showSection('profile')"><span class="icon">👤</span> My Profile</a></li>
+                <li><a href="#" onclick="showSection('reviews')"><span class="icon">⭐</span> Reviews</a></li>
+                <li><a href="#" onclick="showSection('settings')"><span class="icon">⚙️</span> Settings</a></li>
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Dashboard Section -->
+            <div id="dashboard" class="content-section active">
+                <h1 class="section-title">📊 Mechanic Dashboard</h1>
+                
+                <!-- KPI Cards -->
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-icon active">🚗</div>
+                        <div class="kpi-content">
+                            <h3>2</h3>
+                            <p>Active Jobs</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon pending">📥</div>
+                        <div class="kpi-content">
+                            <h3>3</h3>
+                            <p>Assigned Jobs</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon earnings">💰</div>
+                        <div class="kpi-content">
+                            <h3>₹2,850</h3>
+                            <p>Today's Earnings</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon rating">⭐</div>
+                        <div class="kpi-content">
+                            <h3>4.8</h3>
+                            <p>Average Rating</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Current Active Job -->
+                <h2 class="section-title">🚗 Current Active Job</h2>
+                <div class="job-card">
+                    <div class="job-header">
+                        <span class="job-id">#JOB-2450</span>
+                        <span class="status-badge on-way">On The Way</span>
+                    </div>
+                    <div class="job-details">
+                        <div class="detail-item">
+                            <span>👤</span> <strong>Customer:</strong> Priya Singh
+                        </div>
+                        <div class="detail-item">
+                            <span>🔧</span> <strong>Service:</strong> Battery Jump Start
+                        </div>
+                        <div class="detail-item">
+                            <span>📍</span> <strong>Location:</strong> Hinjewadi, Pune
+                        </div>
+                        <div class="detail-item">
+                            <span>📞</span> <strong>Phone:</strong> +91 98765XXXXX
+                        </div>
+                    </div>
+                    
+                    <!-- Progress Bar -->
+                    <div class="job-progress">
+                        <div class="progress-steps">
+                            <div class="progress-bar" style="width: 50%;"></div>
+                            <div class="step completed">
+                                <div class="step-circle">✓</div>
+                                <div class="step-label">Assigned</div>
+                            </div>
+                            <div class="step active">
+                                <div class="step-circle">2</div>
+                                <div class="step-label">On The Way</div>
+                            </div>
+                            <div class="step">
+                                <div class="step-circle">3</div>
+                                <div class="step-label">Arrived</div>
+                            </div>
+                            <div class="step">
+                                <div class="step-circle">4</div>
+                                <div class="step-label">Completed</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="map-container">
+                        🗺️ Live Navigation: Route to customer would appear here
+                    </div>
+
+                    <div class="action-buttons">
+                        <button class="btn btn-navigate">🗺️ Open Navigation</button>
+                        <button class="btn btn-start">✅ Mark Arrived</button>
+                        <button class="btn btn-view">📞 Call Customer</button>
+                    </div>
+                </div>
+
+                <!-- Assigned Jobs -->
+                <h2 class="section-title">📥 Recently Assigned Jobs</h2>
+                <div class="jobs-grid">
+                    <div class="job-card">
+                        <div class="job-header">
+                            <span class="job-id">#REQ-2451</span>
+                            <span class="status-badge pending">Manager Assigned</span>
+                        </div>
+                        <div class="manager-assignment">
+                            👨‍💼 Assigned by Manager: Rajesh Patil
+                        </div>
+                        <div class="job-details">
+                            <div class="detail-item">
+                                <span>👤</span> <strong>Customer:</strong> Rajesh Kumar
+                            </div>
+                            <div class="detail-item">
+                                <span>🔧</span> <strong>Service:</strong> Tyre Replacement
+                            </div>
+                            <div class="detail-item">
+                                <span>📍</span> <strong>Location:</strong> MG Road, Pune (2.3 km)
+                            </div>
+                            <div class="detail-item">
+                                <span>💰</span> <strong>Payment:</strong> ₹1,200
+                            </div>
+                            <div class="detail-item">
+                                <span>🕐</span> <strong>Assigned:</strong> 15 mins ago
+                            </div>
+                        </div>
+                        <div class="action-buttons">
+                            <button class="btn btn-accept">✓ Accept Job</button>
+                            <button class="btn btn-reject" onclick="openRejectionModal('REQ-2451')">✗ Reject</button>
+                            <button class="btn btn-view">👁️ View Details</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Assigned Jobs Section -->
+            <div id="assigned-jobs" class="content-section">
+                <h1 class="section-title">📥 Manager Assigned Jobs</h1>
+                <div class="jobs-grid">
+                    <div class="job-card">
+                        <div class="job-header">
+                            <span class="job-id">#REQ-2451</span>
+                            <span class="status-badge pending">Manager Assigned</span>
+                        </div>
+                        <div class="manager-assignment">
+                            👨‍💼 Assigned by Manager: Rajesh Patil
+                        </div>
+                        <div class="job-details">
+                            <div class="detail-item">
+                                <span>👤</span> <strong>Customer:</strong> Rajesh Kumar
+                            </div>
+                            <div class="detail-item">
+                                <span>🔧</span> <strong>Service:</strong> Tyre Replacement
+                            </div>
+                            <div class="detail-item">
+                                <span>📍</span> <strong>Location:</strong> MG Road, Pune (2.3 km)
+                            </div>
+                            <div class="detail-item">
+                                <span>💰</span> <strong>Payment:</strong> ₹1,200
+                            </div>
+                            <div class="detail-item">
+                                <span>🕐</span> <strong>Assigned:</strong> 15 mins ago
+                            </div>
+                        </div>
+                        <div class="action-buttons">
+                            <button class="btn btn-accept">✓ Accept Job</button>
+                            <button class="btn btn-reject" onclick="openRejectionModal('REQ-2451')">✗ Reject</button>
+                            <button class="btn btn-view">👁️ View Details</button>
+                        </div>
+                    </div>
+
+                    <div class="job-card">
+                        <div class="job-header">
+                            <span class="job-id">#REQ-2452</span>
+                            <span class="status-badge pending">Manager Assigned</span>
+                        </div>
+                        <div class="manager-assignment">
+                            👨‍💼 Assigned by Manager: Priya Sharma
+                        </div>
+                        <div class="job-details">
+                            <div class="detail-item">
+                                <span>👤</span> <strong>Customer:</strong> Sanjay Verma
+                            </div>
+                            <div class="detail-item">
+                                <span>🔧</span> <strong>Service:</strong> Fuel Delivery
+                            </div>
+                            <div class="detail-item">
+                                <span>📍</span> <strong>Location:</strong> Kothrud (3.1 km)
+                            </div>
+                            <div class="detail-item">
+                                <span>💰</span> <strong>Payment:</strong> ₹500
+                            </div>
+                            <div class="detail-item">
+                                <span>🕐</span> <strong>Assigned:</strong> 8 mins ago
+                            </div>
+                        </div>
+                        <div class="action-buttons">
+                            <button class="btn btn-accept">✓ Accept Job</button>
+                            <button class="btn btn-reject" onclick="openRejectionModal('REQ-2452')">✗ Reject</button>
+                            <button class="btn btn-view">👁️ View Details</button>
+                        </div>
+                    </div>
+
+                    <div class="job-card">
+                        <div class="job-header">
+                            <span class="job-id">#REQ-2453</span>
+                            <span class="status-badge pending">Manager Assigned</span>
+                        </div>
+                        <div class="manager-assignment">
+                            👨‍💼 Assigned by Manager: Amit Kumar
+                        </div>
+                        <div class="job-details">
+                            <div class="detail-item">
+                                <span>👤</span> <strong>Customer:</strong> Meera Joshi
+                            </div>
+                            <div class="detail-item">
+                                <span>🔧</span> <strong>Service:</strong> Battery Service
+                            </div>
+                            <div class="detail-item">
+                                <span>📍</span> <strong>Location:</strong> Wakad (5.2 km)
+                            </div>
+                            <div class="detail-item">
+                                <span>💰</span> <strong>Payment:</strong> ₹800
+                            </div>
+                            <div class="detail-item">
+                                <span>🕐</span> <strong>Assigned:</strong> 25 mins ago
+                            </div>
+                        </div>
+                        <div class="action-buttons">
+                            <button class="btn btn-accept">✓ Accept Job</button>
+                            <button class="btn btn-reject" onclick="openRejectionModal('REQ-2453')">✗ Reject</button>
+                            <button class="btn btn-view">👁️ View Details</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Active Jobs Section -->
+            <div id="active-jobs" class="content-section">
+                <h1 class="section-title">🚗 Active Jobs</h1>
+                <div class="jobs-grid">
+                    <div class="job-card">
+                        <div class="job-header">
+                            <span class="job-id">#JOB-2450</span>
+                            <span class="status-badge on-way">On The Way</span>
+                        </div>
+                        <div class="job-details">
+                            <div class="detail-item">
+                                <span>👤</span> <strong>Customer:</strong> Priya Singh
+                            </div>
+                            <div class="detail-item">
+                                <span>🔧</span> <strong>Service:</strong> Battery Jump Start
+                            </div>
+                            <div class="detail-item">
+                                <span>📍</span> <strong>Location:</strong> Hinjewadi, Pune
+                            </div>
+                            <div class="detail-item">
+                                <span>⏱️</span> <strong>ETA:</strong> 12 mins
+                            </div>
+                        </div>
+                        <div class="map-container">
+                            🗺️ Live Navigation: Route to customer would appear here
+                        </div>
+                        <div class="action-buttons">
+                            <button class="btn btn-navigate">🗺️ Open Navigation</button>
+                            <button class="btn btn-start">✅ Mark Arrived</button>
+                            <button class="btn btn-view">📞 Call Customer</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Job History Section -->
+            <div id="job-history" class="content-section">
+                <h1 class="section-title">📋 Job History</h1>
+                <div class="data-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Job ID</th>
+                                <th>Date</th>
+                                <th>Service</th>
+                                <th>Customer</th>
+                                <th>Amount</th>
+                                <th>Rating</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>#JOB-2449</td>
+                                <td>Oct 18, 2025</td>
+                                <td>Tyre Replacement</td>
+                                <td>Rajesh Kumar</td>
+                                <td>₹1,200</td>
+                                <td>⭐ 5.0</td>
+                                <td><span class="status-badge completed">Completed</span></td>
+                            </tr>
+                            <tr>
+                                <td>#JOB-2448</td>
+                                <td>Oct 17, 2025</td>
+                                <td>Fuel Delivery</td>
+                                <td>Arun Patel</td>
+                                <td>₹500</td>
+                                <td>⭐ 4.5</td>
+                                <td><span class="status-badge completed">Completed</span></td>
+                            </tr>
+                            <tr>
+                                <td>#JOB-2447</td>
+                                <td>Oct 16, 2025</td>
+                                <td>Battery Service</td>
+                                <td>Meera Joshi</td>
+                                <td>₹800</td>
+                                <td>⭐ 4.8</td>
+                                <td><span class="status-badge completed">Completed</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Earnings Section -->
+            <div id="earnings" class="content-section">
+                <h1 class="section-title">💰 Earnings</h1>
+                
+                <div class="kpi-grid" style="margin-bottom: 2rem;">
+                    <div class="kpi-card">
+                        <div class="kpi-icon earnings">💵</div>
+                        <div class="kpi-content">
+                            <h3>₹45,680</h3>
+                            <p>Total Earnings</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon pending">⏳</div>
+                        <div class="kpi-content">
+                            <h3>₹3,200</h3>
+                            <p>Pending Payout</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon active">✓</div>
+                        <div class="kpi-content">
+                            <h3>₹42,480</h3>
+                            <p>Received</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="data-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Job ID</th>
+                                <th>Service</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Oct 18, 2025</td>
+                                <td>#JOB-2449</td>
+                                <td>Tyre Replacement</td>
+                                <td>₹1,200</td>
+                                <td><span class="status-badge completed">Paid</span></td>
+                            </tr>
+                            <tr>
+                                <td>Oct 17, 2025</td>
+                                <td>#JOB-2448</td>
+                                <td>Fuel Delivery</td>
+                                <td>₹500</td>
+                                <td><span class="status-badge pending">Pending</span></td>
+                            </tr>
+                            <tr>
+                                <td>Oct 16, 2025</td>
+                                <td>#JOB-2447</td>
+                                <td>Battery Service</td>
+                                <td>₹800</td>
+                                <td><span class="status-badge completed">Paid</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Profile Section -->
+            <div id="profile" class="content-section">
+                <h1 class="section-title">👤 My Profile</h1>
+                <div class="form-container">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Full Name</label>
+                            <input type="text" value="Amit Sharma">
+                        </div>
+                        <div class="form-group">
+                            <label>Phone Number</label>
+                            <input type="tel" value="+91 9876543210">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Email</label>
+                            <input type="email" value="amit.sharma@onroadassist.com">
+                        </div>
+                        <div class="form-group">
+                            <label>Experience (Years)</label>
+                            <input type="number" value="5">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Specialization</label>
+                        <select multiple style="height: 100px;">
+                            <option value="towing" selected>Towing Service</option>
+                            <option value="tyre" selected>Tyre Replacement</option>
+                            <option value="fuel" selected>Fuel Delivery</option>
+                            <option value="battery" selected>Battery Jump Start</option>
+                            <option value="mechanic">Mechanical Repair</option>
+                        </select>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Vehicle Type</label>
+                            <select>
+                                <option>Motorcycle</option>
+                                <option selected>Car/Van</option>
+                                <option>Tow Truck</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Vehicle Number</label>
+                            <input type="text" value="MH12AB1234">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Current Location</label>
+                        <div class="map-container">
+                            📍 Your current location would appear here
+                        </div>
+                    </div>
+
+                    <div class="action-buttons">
+                        <button class="btn btn-accept">✓ Save Profile</button>
+                        <button class="btn btn-view">🔄 Update Location</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reviews Section -->
+            <div id="reviews" class="content-section">
+                <h1 class="section-title">⭐ Customer Reviews</h1>
+                
+                <div class="kpi-grid" style="margin-bottom: 2rem;">
+                    <div class="kpi-card">
+                        <div class="kpi-icon rating">⭐</div>
+                        <div class="kpi-content">
+                            <h3>4.8</h3>
+                            <p>Average Rating</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon active">💬</div>
+                        <div class="kpi-content">
+                            <h3>125</h3>
+                            <p>Total Reviews</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="jobs-grid">
+                    <div class="job-card">
+                        <div class="job-header">
+                            <span class="job-id">Rajesh Kumar</span>
+                            <div style="color: #ffd700;">★★★★★</div>
+                        </div>
+                        <p style="color: #666; margin: 1rem 0;">"Excellent service! Amit arrived quickly and fixed my tyre issue professionally. Highly recommended!"</p>
+                        <div style="background: #f8f9fa; padding: 0.8rem; border-radius: 8px; margin-bottom: 1rem;">
+                            <strong style="color: #0066ff;">Service:</strong> Tyre Replacement (#JOB-2449)
+                        </div>
+                        <div style="color: #666; font-size: 0.9rem;">Oct 18, 2025</div>
+                    </div>
+
+                    <div class="job-card">
+                        <div class="job-header">
+                            <span class="job-id">Priya Singh</span>
+                            <div style="color: #ffd700;">★★★★★</div>
+                        </div>
+                        <p style="color: #666; margin: 1rem 0;">"Very professional and friendly. Battery jump start was done perfectly. Thank you Amit!"</p>
+                        <div style="background: #f8f9fa; padding: 0.8rem; border-radius: 8px; margin-bottom: 1rem;">
+                            <strong style="color: #0066ff;">Service:</strong> Battery Jump Start (#JOB-2447)
+                        </div>
+                        <div style="color: #666; font-size: 0.9rem;">Oct 16, 2025</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings Section -->
+            <div id="settings" class="content-section">
+                <h1 class="section-title">⚙️ Settings</h1>
+                
+                <div class="form-container">
+                    <h3 style="color: #0066ff; margin-bottom: 1.5rem;">Account Settings</h3>
+                    
+                    <div class="form-group">
+                        <label>Current Password</label>
+                        <input type="password" placeholder="Enter current password">
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>New Password</label>
+                            <input type="password" placeholder="Enter new password">
+                        </div>
+                        <div class="form-group">
+                            <label>Confirm Password</label>
+                            <input type="password" placeholder="Confirm new password">
+                        </div>
+                    </div>
+
+                    <h3 style="color: #0066ff; margin: 2rem 0 1.5rem;">Notification Preferences</h3>
+
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 0.5rem;">
+                            <input type="checkbox" checked style="width: auto;">
+                            <span>New job request notifications</span>
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 0.5rem;">
+                            <input type="checkbox" checked style="width: auto;">
+                            <span>Job status updates</span>
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 0.5rem;">
+                            <input type="checkbox" checked style="width: auto;">
+                            <span>Payment notifications</span>
+                        </label>
+                    </div>
+
+                    <div class="action-buttons">
+                        <button class="btn btn-accept">✓ Save Changes</button>
+                        <button class="btn btn-reject">✗ Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Rejection Modal -->
+    <div class="modal-overlay" id="rejectionModal">
+        <div class="rejection-modal">
+            <h3>Reject Job Assignment</h3>
+            <p>You are about to reject job <strong id="rejectJobId">#REQ-0000</strong>. Please provide a reason for rejection:</p>
+            <textarea class="reason-textarea" id="rejectionReason" placeholder="Enter reason for rejecting this job assignment..."></textarea>
+            <div class="modal-actions">
+                <button class="btn btn-reject" onclick="submitRejection()">Submit Rejection</button>
+                <button class="btn btn-view" onclick="closeRejectionModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentRejectJobId = '';
+
+        // Toggle sidebar on mobile
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const hamburger = document.querySelector('.hamburger');
+            sidebar.classList.toggle('active');
+            hamburger.classList.toggle('active');
+        }
+
+        // Show specific section
+        function showSection(sectionId) {
+            // Hide all sections
+            const sections = document.querySelectorAll('.content-section');
+            sections.forEach(section => {
+                section.classList.remove('active');
+            });
+
+            // Show selected section
+            const targetSection = document.getElementById(sectionId);
+            if (targetSection) {
+                targetSection.classList.add('active');
+            }
+
+            // Update sidebar active state
+            const menuLinks = document.querySelectorAll('.sidebar-menu a');
+            menuLinks.forEach(link => {
+                link.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            // Close sidebar on mobile after selection
+            if (window.innerWidth <= 768) {
+                toggleSidebar();
+            }
+
+            // Scroll to top
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Availability toggle
+        document.getElementById('availabilityToggle').addEventListener('click', function() {
+            this.classList.toggle('active');
+            const isAvailable = this.classList.contains('active');
+            // Here you would update the mechanic's availability status in the backend
+            console.log('Availability:', isAvailable ? 'Available' : 'Not Available');
+        });
+
+        // Job action handlers
+        document.querySelectorAll('.btn-accept').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const jobCard = this.closest('.job-card');
+                const jobId = jobCard.querySelector('.job-id').textContent;
+                alert(`Job ${jobId} accepted!`);
+                // Here you would update job status in backend
+                jobCard.remove();
+            });
+        });
+
+        // Open rejection modal
+        function openRejectionModal(jobId) {
+            currentRejectJobId = jobId;
+            document.getElementById('rejectJobId').textContent = `#${jobId}`;
+            document.getElementById('rejectionReason').value = '';
+            document.getElementById('rejectionModal').classList.add('active');
+        }
+
+        // Close rejection modal
+        function closeRejectionModal() {
+            document.getElementById('rejectionModal').classList.remove('active');
+        }
+
+        // Submit rejection
+        function submitRejection() {
+            const reason = document.getElementById('rejectionReason').value.trim();
+            
+            if (!reason) {
+                alert('Please provide a reason for rejection.');
+                return;
+            }
+
+            // Here you would send rejection to backend
+            console.log(`Rejecting job ${currentRejectJobId} with reason: ${reason}`);
+            
+            // Remove the job card from UI
+            const jobCards = document.querySelectorAll('.job-card');
+            jobCards.forEach(card => {
+                if (card.querySelector('.job-id').textContent === `#${currentRejectJobId}`) {
+                    card.remove();
+                }
+            });
+
+            alert(`Job ${currentRejectJobId} rejected successfully!`);
+            closeRejectionModal();
+        }
+
+        // Close modal when clicking outside
+        document.getElementById('rejectionModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeRejectionModal();
+            }
+        });
+
+        // Close sidebar when clicking outside on mobile
+        document.addEventListener('click', function(e) {
+            const sidebar = document.getElementById('sidebar');
+            const hamburger = document.querySelector('.hamburger');
+            
+            if (window.innerWidth <= 768 && 
+                sidebar.classList.contains('active') && 
+                !sidebar.contains(e.target) && 
+                !hamburger.contains(e.target)) {
+                toggleSidebar();
+            }
+        });
+
+        // Simulate job status updates
+        setInterval(function() {
+            // You can add real-time job updates here
+            console.log('Checking for new assigned jobs...');
+        }, 30000); // Every 30 seconds
+    </script>
+</body>
+</html>
+
+
+
+so this is my mechanic panel ode dont focus on css and now add databse to it propelyas u add to admin pannel fetching from database according to it will show dashboard  and create a section in my profile meansto type emaail means if i type there a email like admin1@gmail.com or any verified admin whos info is stored in database then then it will send a request to that admin if the mechanic is the mechanic of that admin shop then it will accept  there request and then it will connect with each other then admin can also assigne a job to user means u know na what i want to say 

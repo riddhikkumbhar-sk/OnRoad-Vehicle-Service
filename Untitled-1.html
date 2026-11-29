@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Track Device by Name</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #eef2ff;
+  padding: 20px;
+}
+.container {
+  max-width: 900px;
+  margin: auto;
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+}
+input, button {
+  width: 100%;
+  padding: 12px;
+  font-size: 16px;
+  margin-top: 10px;
+}
+button {
+  background: #16a34a;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+#map {
+  height: 500px;
+  margin-top: 15px;
+  border-radius: 10px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+  <h2>🔍 Track Device by Name</h2>
+
+  <input id="deviceName" placeholder="Enter device name (e.g. riddhik)">
+  <button onclick="trackDevice()">Track</button>
+
+  <p id="status">Waiting…</p>
+  <div id="map"></div>
+</div>
+
+<!-- 🔥 Firebase -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCIkbOKGgN4S1G_uRVVJFiACJgpUcdCJl0",
+  authDomain: "livetracking-1b8ae.firebaseapp.com",
+  databaseURL: "https://livetracking-1b8ae-default-rtdb.firebaseio.com",
+  projectId: "livetracking-1b8ae"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+window.db = db;
+window.firebaseRef = ref;
+window.firebaseOnValue = onValue;
+</script>
+
+<script>
+let map, marker;
+
+/* Google Maps callback */
+function initMap() {
+  map = new google.maps.Map(document.getElementById("map"), {
+    center: { lat: 20.5937, lng: 78.9629 },
+    zoom: 5
+  });
+}
+
+/* Track device by name */
+function trackDevice() {
+  const name = document.getElementById("deviceName").value.trim();
+  if (!name) {
+    alert("Enter device name");
+    return;
+  }
+
+  document.getElementById("status").innerText = "Tracking " + name + "...";
+
+  const refPath = window.firebaseRef(window.db, "locations/" + name);
+
+  window.firebaseOnValue(refPath, snapshot => {
+    const data = snapshot.val();
+    if (!data) {
+      document.getElementById("status").innerText = "❌ Device not found";
+      return;
+    }
+
+    const pos = { lat: data.latitude, lng: data.longitude };
+
+    if (!marker) {
+      marker = new google.maps.Marker({
+        map,
+        position: pos,
+        icon: "http://maps.google.com/mapfiles/ms/icons/green-dot.png"
+      });
+    } else {
+      marker.setPosition(pos);
+    }
+
+    map.setCenter(pos);
+    map.setZoom(15);
+
+    document.getElementById("status").innerText =
+      `Live: ${pos.lat.toFixed(4)}, ${pos.lng.toFixed(4)}`;
+  });
+}
+</script>
+
+<!-- ✅ GOOGLE MAPS (YOUR API KEY) -->
+<script
+  src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBM4Pn29DfL5Ssc8jsmJIHZTTVyR8LUnx4&callback=initMap"
+  async defer>
+</script>
+
+</body>
+</html>

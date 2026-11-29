@@ -1,0 +1,1791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OnRoadAssist - Admin Dashboard</title>
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getDatabase, ref, onValue, get, child, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js";
+        
+        const firebaseConfig = {
+            apiKey: "AIzaSyCPs_NSfQvk7AkHXBqHlHxLN2L8tMQCmnM",
+            authDomain: "onroadassest.firebaseapp.com",
+            databaseURL: "https://onroadassest-default-rtdb.firebaseio.com",
+            projectId: "onroadassest",
+            storageBucket: "onroadassest.firebasestorage.app",
+            messagingSenderId: "894270726321",
+            appId: "1:894270726321:web:39ed2c38dd69449f6d0290",
+            measurementId: "G-GV418TMBC0"
+        };
+        
+        const app = initializeApp(firebaseConfig);
+        const analytics = getAnalytics(app);
+        window.db = getDatabase(app);
+        
+        console.log("Firebase initialized successfully!");
+    </script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            overflow-x: hidden;
+            background: #f8f9fa;
+        }
+
+        /* Navigation Bar */
+        nav {
+            background: linear-gradient(135deg, #0066ff 0%, #004acc 100%);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(0, 102, 255, 0.2);
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logo::before {
+            content: "🚗";
+            font-size: 2rem;
+        }
+
+        .admin-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .admin-avatar {
+            width: 40px;
+            height: 40px;
+            background: #ffd700;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #0066ff;
+        }
+
+        .admin-name {
+            color: white;
+            font-weight: 600;
+        }
+
+        .btn-logout {
+            padding: 0.6rem 1.2rem;
+            border: 2px solid white;
+            border-radius: 25px;
+            background: transparent;
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-logout:hover {
+            background: white;
+            color: #0066ff;
+        }
+
+        .hamburger {
+            display: none;
+            flex-direction: column;
+            cursor: pointer;
+            gap: 4px;
+        }
+
+        .hamburger span {
+            width: 25px;
+            height: 3px;
+            background: white;
+            border-radius: 2px;
+            transition: all 0.3s ease;
+        }
+
+        /* Dashboard Layout */
+        .dashboard-container {
+            display: flex;
+            min-height: calc(100vh - 70px);
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 260px;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+            padding: 2rem 0;
+            position: sticky;
+            top: 70px;
+            height: calc(100vh - 70px);
+            overflow-y: auto;
+            transition: all 0.3s ease;
+        }
+
+        .sidebar-menu {
+            list-style: none;
+        }
+
+        .sidebar-menu li {
+            margin-bottom: 0.5rem;
+        }
+
+        .sidebar-menu a {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem 2rem;
+            color: #666;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .sidebar-menu a:hover,
+        .sidebar-menu a.active {
+            background: linear-gradient(135deg, #0066ff 0%, #004acc 100%);
+            color: white;
+            border-left: 4px solid #ffd700;
+        }
+
+        .sidebar-menu .icon {
+            font-size: 1.3rem;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+
+        /* KPI Cards */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .kpi-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 102, 255, 0.2);
+        }
+
+        .kpi-icon {
+            font-size: 2.5rem;
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+        }
+
+        .kpi-icon.pending { background: #fff3cd; }
+        .kpi-icon.active { background: #d1ecf1; }
+        .kpi-icon.earnings { background: #d4edda; }
+        .kpi-icon.rating { background: #f8d7da; }
+
+        .kpi-content h3 {
+            font-size: 2rem;
+            color: #0066ff;
+            margin-bottom: 0.3rem;
+        }
+
+        .kpi-content p {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        /* Section Title */
+        .section-title {
+            font-size: 1.8rem;
+            color: #0066ff;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Request Cards */
+        .requests-grid {
+            display: grid;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .request-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            border-left: 4px solid #0066ff;
+        }
+
+        .request-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .request-id {
+            font-weight: bold;
+            color: #0066ff;
+            font-size: 1.1rem;
+        }
+
+        .status-badge {
+            padding: 0.3rem 1rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .status-badge.pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-badge.active {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .status-badge.completed {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .request-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .detail-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #666;
+        }
+
+        .detail-item strong {
+            color: #333;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 0.6rem 1.2rem;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .btn-accept {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-accept:hover {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+
+        .btn-assign {
+            background: #0066ff;
+            color: white;
+        }
+
+        .btn-assign:hover {
+            background: #004acc;
+            transform: translateY(-2px);
+        }
+
+        .btn-reject {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-reject:hover {
+            background: #c82333;
+            transform: translateY(-2px);
+        }
+
+        .btn-view {
+            background: #ffc107;
+            color: #333;
+        }
+
+        .btn-view:hover {
+            background: #e0a800;
+            transform: translateY(-2px);
+        }
+
+        /* Shop Profile Form */
+        .form-container {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 0.8rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-family: inherit;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #0066ff;
+            box-shadow: 0 0 8px rgba(0, 102, 255, 0.2);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+        }
+
+        /* Image Upload */
+        .image-upload-area {
+            border: 2px dashed #0066ff;
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+            background: #f0f8ff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .image-upload-area:hover {
+            background: #e6f2ff;
+            border-color: #004acc;
+        }
+
+        .image-upload-area input[type="file"] {
+            display: none;
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            color: #0066ff;
+            margin-bottom: 1rem;
+        }
+
+        .image-preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .image-preview {
+            position: relative;
+            width: 100%;
+            height: 150px;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .image-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .image-preview .remove-btn {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Map Container */
+        .map-container {
+            width: 100%;
+            height: 400px;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #e0e0e0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+        }
+
+        /* Chart Container */
+        .chart-container {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+        }
+
+        .chart-placeholder {
+            width: 100%;
+            height: 300px;
+            background: linear-gradient(135deg, #f0f8ff 0%, #e6f2ff 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #0066ff;
+            font-size: 1.2rem;
+        }
+
+        /* Table */
+        .data-table {
+            width: 100%;
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .data-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .data-table th {
+            background: linear-gradient(135deg, #0066ff 0%, #004acc 100%);
+            color: white;
+            padding: 1rem;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .data-table td {
+            padding: 1rem;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .data-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1024px) {
+            .sidebar {
+                width: 220px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .hamburger {
+                display: flex;
+            }
+
+            .admin-name {
+                display: none;
+            }
+
+            .sidebar {
+                position: fixed;
+                left: -260px;
+                top: 70px;
+                z-index: 999;
+                transition: left 0.3s ease;
+            }
+
+            .sidebar.active {
+                left: 0;
+            }
+
+            .main-content {
+                padding: 1.5rem;
+            }
+
+            .kpi-grid {
+                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            }
+
+            .request-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .action-buttons {
+                width: 100%;
+            }
+
+            .btn {
+                flex: 1;
+                min-width: 120px;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 480px) {
+            nav {
+                padding: 1rem;
+            }
+
+            .logo {
+                font-size: 1.5rem;
+            }
+
+            .main-content {
+                padding: 1rem;
+            }
+
+            .kpi-card {
+                padding: 1rem;
+            }
+
+            .kpi-icon {
+                font-size: 2rem;
+                width: 50px;
+                height: 50px;
+            }
+
+            .kpi-content h3 {
+                font-size: 1.5rem;
+            }
+
+            .section-title {
+                font-size: 1.5rem;
+            }
+
+            .request-card {
+                padding: 1rem;
+            }
+
+            .form-container {
+                padding: 1.5rem;
+            }
+
+            .data-table {
+                overflow-x: auto;
+            }
+        }
+
+        .hamburger.active span:nth-child(1) {
+            transform: rotate(45deg) translate(5px, 5px);
+        }
+
+        .hamburger.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .hamburger.active span:nth-child(3) {
+            transform: rotate(-45deg) translate(7px, -6px);
+        }
+
+        /* Hide sections by default */
+        .content-section {
+            display: none;
+        }
+
+        .content-section.active {
+            display: block;
+        }
+
+        /* Loading States */
+        .loading {
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        .loading::after {
+            content: " (Loading...)";
+            font-size: 0.8em;
+            color: #666;
+        }
+
+        /* Database Connection Status */
+        .db-status {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            z-index: 1001;
+            display: none;
+        }
+
+        .db-status.connected {
+            background: #28a745;
+            color: white;
+            display: block;
+        }
+
+        .db-status.disconnected {
+            background: #dc3545;
+            color: white;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <!-- Database Connection Status -->
+    <div id="dbStatus" class="db-status"></div>
+    
+    <!-- Navigation Bar -->
+    <nav>
+        <div class="logo">OnRoadAssist Admin</div>
+        <div class="admin-info">
+            <div class="admin-avatar">AM</div>
+            <span class="admin-name">Admin Manager</span>
+            <button class="btn-logout" onclick="window.location.href='index.html'">Logout</button>
+        </div>
+        <div class="hamburger" onclick="toggleSidebar()">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <ul class="sidebar-menu">
+                <li><a href="#" class="active" onclick="showSection('dashboard')"><span class="icon">📊</span> Dashboard</a></li>
+                <li><a href="#" onclick="showSection('requests')"><span class="icon">📋</span> Service Requests</a></li>
+                <li><a href="#" onclick="showSection('active-jobs')"><span class="icon">🚗</span> Active Jobs</a></li>
+                <li><a href="#" onclick="showSection('shop-profile')"><span class="icon">🏪</span> Shop Profile</a></li>
+                <li><a href="#" onclick="showSection('mechanics')"><span class="icon">👷</span> Mechanics / Staff</a></li>
+                <li><a href="#" onclick="showSection('earnings')"><span class="icon">💰</span> Earnings & Payments</a></li>
+                <li><a href="#" onclick="showSection('reviews')"><span class="icon">⭐</span> Reviews & Ratings</a></li>
+                <li><a href="#" onclick="showSection('analytics')"><span class="icon">📈</span> Reports & Analytics</a></li>
+                <li><a href="#" onclick="showSection('settings')"><span class="icon">⚙️</span> Settings</a></li>
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Dashboard Section -->
+            <div id="dashboard" class="content-section active">
+                <h1 class="section-title">📊 Dashboard Overview</h1>
+                
+                <!-- KPI Cards -->
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-icon pending">⏳</div>
+                        <div class="kpi-content">
+                            <h3 id="pendingRequests">0</h3>
+                            <p>Pending Requests</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon active">🚗</div>
+                        <div class="kpi-content">
+                            <h3 id="activeJobs">0</h3>
+                            <p>Active Jobs</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon earnings">💰</div>
+                        <div class="kpi-content">
+                            <h3 id="todaysEarnings">₹0</h3>
+                            <p>Today's Earnings</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon rating">⭐</div>
+                        <div class="kpi-content">
+                            <h3 id="averageRating">0.0</h3>
+                            <p>Average Rating</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Requests -->
+                <h2 class="section-title">🔔 Recent Service Requests</h2>
+                <div id="recentRequests" class="requests-grid">
+                    <!-- Dynamically populated from Firebase -->
+                    <div class="request-card">
+                        <div class="request-header">
+                            <span class="request-id">No requests yet</span>
+                            <span class="status-badge pending">Empty</span>
+                        </div>
+                        <p style="color: #666; text-align: center;">No service requests found in the database</p>
+                    </div>
+                </div>
+
+                <!-- Earnings Chart -->
+                <div class="chart-container">
+                    <h2 class="section-title">📈 Earnings Overview (Last 7 Days)</h2>
+                    <div class="chart-placeholder" id="earningsChart">📊 Loading earnings data...</div>
+                </div>
+            </div>
+
+            <!-- Service Requests Section -->
+            <div id="requests" class="content-section">
+                <h1 class="section-title">📋 All Service Requests</h1>
+                <div class="data-table">
+                    <table id="allRequestsTable">
+                        <thead>
+                            <tr>
+                                <th>Request ID</th>
+                                <th>Customer</th>
+                                <th>Service Type</th>
+                                <th>Location</th>
+                                <th>Status</th>
+                                <th>Amount</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: #666;">Loading service requests...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Active Jobs Section -->
+            <div id="active-jobs" class="content-section">
+                <h1 class="section-title">🚗 Active Jobs Tracking</h1>
+                <div class="map-container">
+                    🗺️ Live Map: Real-time tracking of mechanics would appear here
+                </div>
+                <div id="activeJobsContainer" class="requests-grid">
+                    <div class="request-card">
+                        <p style="color: #666; text-align: center;">No active jobs found</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Shop Profile Section -->
+            <div id="shop-profile" class="content-section">
+                <h1 class="section-title">🏪 Shop Profile Management</h1>
+                <div class="form-container">
+                    <h3 style="color: #0066ff; margin-bottom: 1.5rem;">Shop Details</h3>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Shop Name *</label>
+                            <input type="text" id="shopName" placeholder="Enter shop name" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Owner / Manager Name *</label>
+                            <input type="text" id="ownerName" placeholder="Enter owner name" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Phone Number *</label>
+                            <input type="tel" id="shopPhone" placeholder="+91 9876543210" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Email</label>
+                            <input type="email" id="shopEmail" placeholder="shop@example.com">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Shop Description</label>
+                        <textarea id="shopDescription" rows="3" placeholder="Brief description of your shop and services"></textarea>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Service Area Radius (km)</label>
+                            <input type="number" id="serviceRadius" placeholder="15" value="20">
+                        </div>
+                        <div class="form-group">
+                            <label>Average Rating</label>
+                            <input type="text" id="shopRating" placeholder="0.0" readonly>
+                        </div>
+                    </div>
+
+                    <div class="action-buttons">
+                        <button class="btn btn-accept" onclick="saveShopProfile()">💾 Save Profile</button>
+                        <button class="btn btn-view" onclick="loadShopProfile()">🔄 Load Profile</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mechanics Section -->
+            <div id="mechanics" class="content-section">
+                <h1 class="section-title">👷 Mechanics / Staff Management</h1>
+                <button class="btn btn-accept" style="margin-bottom: 1.5rem;" onclick="addNewMechanic()">➕ Add New Mechanic</button>
+                
+                <div id="mechanicsContainer" class="requests-grid">
+                    <div class="request-card">
+                        <p style="color: #666; text-align: center;">No mechanics data found</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Earnings Section -->
+            <div id="earnings" class="content-section">
+                <h1 class="section-title">💰 Earnings & Payments</h1>
+                
+                <div class="kpi-grid" style="margin-bottom: 2rem;">
+                    <div class="kpi-card">
+                        <div class="kpi-icon earnings">💵</div>
+                        <div class="kpi-content">
+                            <h3 id="monthlyEarnings">₹0</h3>
+                            <p>Total Earnings (This Month)</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon pending">⏳</div>
+                        <div class="kpi-content">
+                            <h3 id="pendingPayouts">₹0</h3>
+                            <p>Pending Payouts</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon active">✓</div>
+                        <div class="kpi-content">
+                            <h3 id="completedPayouts">₹0</h3>
+                            <p>Completed Payouts</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <h2 class="section-title">📊 Monthly Earnings Breakdown</h2>
+                    <div class="chart-placeholder">📈 Chart: Monthly earnings trend would appear here</div>
+                </div>
+
+                <div class="data-table">
+                    <table id="transactionsTable">
+                        <thead>
+                            <tr>
+                                <th>Transaction ID</th>
+                                <th>Date</th>
+                                <th>Service</th>
+                                <th>Customer</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: #666;">Loading transactions...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Reviews Section -->
+            <div id="reviews" class="content-section">
+                <h1 class="section-title">⭐ Reviews & Ratings</h1>
+                
+                <div class="kpi-grid" style="margin-bottom: 2rem;">
+                    <div class="kpi-card">
+                        <div class="kpi-icon rating">⭐</div>
+                        <div class="kpi-content">
+                            <h3 id="totalRating">0.0</h3>
+                            <p>Average Rating</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon active">💬</div>
+                        <div class="kpi-content">
+                            <h3 id="totalReviews">0</h3>
+                            <p>Total Reviews</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="reviewsContainer" class="requests-grid">
+                    <div class="request-card">
+                        <p style="color: #666; text-align: center;">No reviews found</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analytics Section -->
+            <div id="analytics" class="content-section">
+                <h1 class="section-title">📈 Reports & Analytics</h1>
+                
+                <div class="kpi-grid" style="margin-bottom: 2rem;">
+                    <div class="kpi-card">
+                        <div class="kpi-icon active">📋</div>
+                        <div class="kpi-content">
+                            <h3 id="monthlyJobs">0</h3>
+                            <p>Jobs This Month</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon earnings">⚡</div>
+                        <div class="kpi-content">
+                            <h3 id="responseTime">0 mins</h3>
+                            <p>Avg Response Time</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon rating">✓</div>
+                        <div class="kpi-content">
+                            <h3 id="completionRate">0%</h3>
+                            <p>Completion Rate</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <h2 class="section-title">📊 Service Type Distribution</h2>
+                    <div class="chart-placeholder">📊 Chart: Pie chart showing service type breakdown</div>
+                </div>
+
+                <div class="data-table">
+                    <table id="topMechanicsTable">
+                        <thead>
+                            <tr>
+                                <th>Rank</th>
+                                <th>Mechanic</th>
+                                <th>Jobs Completed</th>
+                                <th>Avg Rating</th>
+                                <th>Total Earnings</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="5" style="text-align: center; color: #666;">Loading mechanic data...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Settings Section -->
+            <div id="settings" class="content-section">
+                <h1 class="section-title">⚙️ Settings</h1>
+                
+                <div class="form-container">
+                    <h3 style="color: #0066ff; margin-bottom: 1.5rem;">Database Settings</h3>
+                    
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 0.5rem;">
+                            <input type="checkbox" id="realTimeUpdates" checked style="width: auto;">
+                            <span>Enable Real-Time Data Updates</span>
+                        </label>
+                    </div>
+
+                    <div class="action-buttons">
+                        <button class="btn btn-accept" onclick="refreshAllData()">🔄 Refresh All Data</button>
+                        <button class="btn btn-view" onclick="exportData()">📥 Export All Data</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Firebase Database Functions
+        let db;
+        const dbRef = firebase.database().ref();
+
+        // Database connection status
+        function updateDBStatus(connected) {
+            const statusDiv = document.getElementById('dbStatus');
+            statusDiv.textContent = connected ? '✅ Database Connected' : '❌ Database Disconnected';
+            statusDiv.className = connected ? 'db-status connected' : 'db-status disconnected';
+            
+            setTimeout(() => {
+                statusDiv.style.display = 'none';
+            }, 3000);
+        }
+
+        // Initialize Firebase Database Connection
+        firebase.database().ref('.info/connected').on('value', (snapshot) => {
+            updateDBStatus(snapshot.val() === true);
+        });
+
+        // Load Dashboard Data
+        async function loadDashboardData() {
+            try {
+                const snapshot = await firebase.database().ref('dashboard').once('value');
+                const data = snapshot.val() || {};
+                
+                // Update KPI cards
+                document.getElementById('pendingRequests').textContent = data.pendingRequests || 0;
+                document.getElementById('activeJobs').textContent = data.activeJobs || 0;
+                document.getElementById('todaysEarnings').textContent = '₹' + (data.todaysEarnings || 0);
+                document.getElementById('averageRating').textContent = data.averageRating || '0.0';
+                
+                // Update other sections if they exist in the database
+                if (data.monthlyEarnings) {
+                    document.getElementById('monthlyEarnings').textContent = '₹' + data.monthlyEarnings;
+                }
+                
+                if (data.totalRating) {
+                    document.getElementById('totalRating').textContent = data.totalRating;
+                }
+                
+                if (data.totalReviews) {
+                    document.getElementById('totalReviews').textContent = data.totalReviews;
+                }
+                
+                if (data.monthlyJobs) {
+                    document.getElementById('monthlyJobs').textContent = data.monthlyJobs;
+                }
+                
+                console.log('Dashboard data loaded successfully');
+            } catch (error) {
+                console.error('Error loading dashboard data:', error);
+            }
+        }
+
+        // Load Service Requests
+        async function loadServiceRequests() {
+            try {
+                const snapshot = await firebase.database().ref('serviceRequests').once('value');
+                const requests = snapshot.val() || {};
+                
+                // Update recent requests section
+                const recentContainer = document.getElementById('recentRequests');
+                const allRequestsTable = document.getElementById('allRequestsTable').getElementsByTagName('tbody')[0];
+                
+                recentContainer.innerHTML = '';
+                allRequestsTable.innerHTML = '';
+                
+                if (Object.keys(requests).length === 0) {
+                    recentContainer.innerHTML = `
+                        <div class="request-card">
+                            <p style="color: #666; text-align: center;">No service requests found in the database</p>
+                        </div>
+                    `;
+                    
+                    allRequestsTable.innerHTML = `
+                        <tr>
+                            <td colspan="7" style="text-align: center; color: #666;">No service requests found</td>
+                        </tr>
+                    `;
+                    return;
+                }
+                
+                let pendingCount = 0;
+                let activeCount = 0;
+                
+                // Sort requests by timestamp (newest first)
+                const sortedRequests = Object.entries(requests).sort((a, b) => {
+                    return (b[1].timestamp || 0) - (a[1].timestamp || 0);
+                });
+                
+                // Display first 3 requests in recent section
+                sortedRequests.slice(0, 3).forEach(([id, request]) => {
+                    const status = request.status || 'pending';
+                    if (status === 'pending') pendingCount++;
+                    if (status === 'active') activeCount++;
+                    
+                    const requestCard = `
+                        <div class="request-card">
+                            <div class="request-header">
+                                <span class="request-id">#${id}</span>
+                                <span class="status-badge ${status}">${status.charAt(0).toUpperCase() + status.slice(1)}</span>
+                            </div>
+                            <div class="request-details">
+                                <div class="detail-item">
+                                    <span>👤</span> <strong>Customer:</strong> ${request.customer || 'N/A'}
+                                </div>
+                                <div class="detail-item">
+                                    <span>🔧</span> <strong>Service:</strong> ${request.serviceType || 'N/A'}
+                                </div>
+                                <div class="detail-item">
+                                    <span>📍</span> <strong>Location:</strong> ${request.location || 'N/A'}
+                                </div>
+                                <div class="detail-item">
+                                    <span>💰</span> <strong>Amount:</strong> ₹${request.amount || '0'}
+                                </div>
+                            </div>
+                            <div class="action-buttons">
+                                ${status === 'pending' ? `
+                                    <button class="btn btn-accept" onclick="updateRequestStatus('${id}', 'accepted')">✓ Accept</button>
+                                    <button class="btn btn-reject" onclick="updateRequestStatus('${id}', 'rejected')">✗ Reject</button>
+                                ` : ''}
+                                <button class="btn btn-view" onclick="viewRequestDetails('${id}')">👁️ View Details</button>
+                            </div>
+                        </div>
+                    `;
+                    recentContainer.innerHTML += requestCard;
+                });
+                
+                // Update all requests table
+                sortedRequests.forEach(([id, request]) => {
+                    const row = allRequestsTable.insertRow();
+                    row.innerHTML = `
+                        <td>#${id}</td>
+                        <td>${request.customer || 'N/A'}</td>
+                        <td>${request.serviceType || 'N/A'}</td>
+                        <td>${request.location || 'N/A'}</td>
+                        <td><span class="status-badge ${request.status || 'pending'}">${(request.status || 'pending').charAt(0).toUpperCase() + (request.status || 'pending').slice(1)}</span></td>
+                        <td>₹${request.amount || '0'}</td>
+                        <td>
+                            <button class="btn btn-view" onclick="viewRequestDetails('${id}')" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">View</button>
+                        </td>
+                    `;
+                });
+                
+                // Update counts in dashboard
+                document.getElementById('pendingRequests').textContent = pendingCount;
+                document.getElementById('activeJobs').textContent = activeCount;
+                
+                // Save counts to dashboard node
+                await firebase.database().ref('dashboard').update({
+                    pendingRequests: pendingCount,
+                    activeJobs: activeCount
+                });
+                
+            } catch (error) {
+                console.error('Error loading service requests:', error);
+            }
+        }
+
+        // Load Earnings Data
+        async function loadEarningsData() {
+            try {
+                const snapshot = await firebase.database().ref('earnings').once('value');
+                const earnings = snapshot.val() || {};
+                
+                // Calculate totals
+                let todayEarnings = 0;
+                let monthlyEarnings = 0;
+                let pendingPayouts = 0;
+                let completedPayouts = 0;
+                const today = new Date().toDateString();
+                
+                Object.values(earnings).forEach(earning => {
+                    const amount = parseFloat(earning.amount) || 0;
+                    const status = earning.status || 'pending';
+                    const date = earning.date ? new Date(earning.date).toDateString() : '';
+                    
+                    if (date === today) {
+                        todayEarnings += amount;
+                    }
+                    
+                    // Assuming all earnings from current month
+                    monthlyEarnings += amount;
+                    
+                    if (status === 'pending') {
+                        pendingPayouts += amount;
+                    } else if (status === 'completed') {
+                        completedPayouts += amount;
+                    }
+                });
+                
+                // Update UI
+                document.getElementById('todaysEarnings').textContent = '₹' + todayEarnings;
+                document.getElementById('monthlyEarnings').textContent = '₹' + monthlyEarnings;
+                document.getElementById('pendingPayouts').textContent = '₹' + pendingPayouts;
+                document.getElementById('completedPayouts').textContent = '₹' + completedPayouts;
+                
+                // Update dashboard
+                await firebase.database().ref('dashboard').update({
+                    todaysEarnings: todayEarnings,
+                    monthlyEarnings: monthlyEarnings
+                });
+                
+                // Update transactions table
+                const transactionsTable = document.getElementById('transactionsTable').getElementsByTagName('tbody')[0];
+                transactionsTable.innerHTML = '';
+                
+                if (Object.keys(earnings).length === 0) {
+                    transactionsTable.innerHTML = `
+                        <tr>
+                            <td colspan="6" style="text-align: center; color: #666;">No transactions found</td>
+                        </tr>
+                    `;
+                    return;
+                }
+                
+                // Sort by date (newest first)
+                const sortedEarnings = Object.entries(earnings).sort((a, b) => {
+                    return (new Date(b[1].date) || 0) - (new Date(a[1].date) || 0);
+                });
+                
+                sortedEarnings.forEach(([id, earning]) => {
+                    const row = transactionsTable.insertRow();
+                    const date = earning.date ? new Date(earning.date).toLocaleDateString() : 'N/A';
+                    row.innerHTML = `
+                        <td>#${id}</td>
+                        <td>${date}</td>
+                        <td>${earning.serviceType || 'N/A'}</td>
+                        <td>${earning.customer || 'N/A'}</td>
+                        <td>₹${earning.amount || '0'}</td>
+                        <td><span class="status-badge ${earning.status || 'pending'}">${(earning.status || 'pending').charAt(0).toUpperCase() + (earning.status || 'pending').slice(1)}</span></td>
+                    `;
+                });
+                
+            } catch (error) {
+                console.error('Error loading earnings data:', error);
+            }
+        }
+
+        // Load Reviews Data
+        async function loadReviewsData() {
+            try {
+                const snapshot = await firebase.database().ref('reviews').once('value');
+                const reviews = snapshot.val() || {};
+                
+                // Calculate average rating and total reviews
+                let totalRating = 0;
+                let reviewCount = 0;
+                
+                Object.values(reviews).forEach(review => {
+                    const rating = parseFloat(review.rating) || 0;
+                    if (rating > 0) {
+                        totalRating += rating;
+                        reviewCount++;
+                    }
+                });
+                
+                const averageRating = reviewCount > 0 ? (totalRating / reviewCount).toFixed(1) : '0.0';
+                
+                // Update UI
+                document.getElementById('totalRating').textContent = averageRating;
+                document.getElementById('totalReviews').textContent = reviewCount;
+                document.getElementById('averageRating').textContent = averageRating;
+                
+                // Update dashboard
+                await firebase.database().ref('dashboard').update({
+                    averageRating: averageRating,
+                    totalReviews: reviewCount
+                });
+                
+                // Update reviews container
+                const reviewsContainer = document.getElementById('reviewsContainer');
+                reviewsContainer.innerHTML = '';
+                
+                if (Object.keys(reviews).length === 0) {
+                    reviewsContainer.innerHTML = `
+                        <div class="request-card">
+                            <p style="color: #666; text-align: center;">No reviews found</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                // Sort by date (newest first)
+                const sortedReviews = Object.entries(reviews).sort((a, b) => {
+                    return (new Date(b[1].date) || 0) - (new Date(a[1].date) || 0);
+                });
+                
+                sortedReviews.forEach(([id, review]) => {
+                    const stars = '★'.repeat(Math.floor(review.rating || 0)) + '☆'.repeat(5 - Math.floor(review.rating || 0));
+                    const date = review.date ? new Date(review.date).toLocaleDateString() : 'N/A';
+                    
+                    const reviewCard = `
+                        <div class="request-card">
+                            <div class="request-header">
+                                <div>
+                                    <span class="request-id">${review.customer || 'Anonymous'}</span>
+                                    <div style="color: #ffd700; margin-top: 0.3rem;">${stars}</div>
+                                </div>
+                                <span style="color: #666; font-size: 0.9rem;">${date}</span>
+                            </div>
+                            <p style="color: #666; margin: 1rem 0;">"${review.comment || 'No comment'}"</p>
+                            ${review.serviceId ? `
+                                <div style="background: #f8f9fa; padding: 0.8rem; border-radius: 8px; margin-bottom: 1rem;">
+                                    <strong style="color: #0066ff;">Service:</strong> ${review.serviceType || 'N/A'} (#${review.serviceId})
+                                </div>
+                            ` : ''}
+                            <div class="action-buttons">
+                                <button class="btn btn-assign">💬 Respond</button>
+                            </div>
+                        </div>
+                    `;
+                    reviewsContainer.innerHTML += reviewCard;
+                });
+                
+            } catch (error) {
+                console.error('Error loading reviews data:', error);
+            }
+        }
+
+        // Load Mechanics Data
+        async function loadMechanicsData() {
+            try {
+                const snapshot = await firebase.database().ref('mechanics').once('value');
+                const mechanics = snapshot.val() || {};
+                
+                const mechanicsContainer = document.getElementById('mechanicsContainer');
+                mechanicsContainer.innerHTML = '';
+                
+                if (Object.keys(mechanics).length === 0) {
+                    mechanicsContainer.innerHTML = `
+                        <div class="request-card">
+                            <p style="color: #666; text-align: center;">No mechanics data found</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                // Update top mechanics table
+                const topMechanicsTable = document.getElementById('topMechanicsTable').getElementsByTagName('tbody')[0];
+                topMechanicsTable.innerHTML = '';
+                
+                // Sort mechanics by jobs completed
+                const sortedMechanics = Object.entries(mechanics).sort((a, b) => {
+                    return (b[1].jobsCompleted || 0) - (a[1].jobsCompleted || 0);
+                });
+                
+                // Display in container
+                sortedMechanics.forEach(([id, mechanic], index) => {
+                    const status = mechanic.status || 'available';
+                    const emoji = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}`;
+                    
+                    const mechanicCard = `
+                        <div class="request-card">
+                            <div class="request-header">
+                                <div>
+                                    <span class="request-id">${mechanic.name || 'Unknown'}</span>
+                                    <p style="color: #666; margin-top: 0.3rem;">ID: #${id}</p>
+                                </div>
+                                <span class="status-badge ${status === 'available' ? 'active' : 'pending'}">${status.charAt(0).toUpperCase() + status.slice(1)}</span>
+                            </div>
+                            <div class="request-details">
+                                <div class="detail-item">
+                                    <span>📞</span> <strong>Phone:</strong> ${mechanic.phone || 'N/A'}
+                                </div>
+                                <div class="detail-item">
+                                    <span>🔧</span> <strong>Skills:</strong> ${mechanic.skills || 'N/A'}
+                                </div>
+                                <div class="detail-item">
+                                    <span>⭐</span> <strong>Rating:</strong> ${mechanic.rating || '0.0'} (${mechanic.jobsCompleted || 0} jobs)
+                                </div>
+                                <div class="detail-item">
+                                    <span>💰</span> <strong>Earnings:</strong> ₹${mechanic.totalEarnings || '0'}
+                                </div>
+                            </div>
+                            <div class="action-buttons">
+                                <button class="btn btn-view" onclick="editMechanic('${id}')">✏️ Edit</button>
+                                <button class="btn btn-reject" onclick="deleteMechanic('${id}')">🚫 Remove</button>
+                            </div>
+                        </div>
+                    `;
+                    mechanicsContainer.innerHTML += mechanicCard;
+                    
+                    // Add to top mechanics table (first 3)
+                    if (index < 3) {
+                        const row = topMechanicsTable.insertRow();
+                        row.innerHTML = `
+                            <td>${emoji} ${index + 1}</td>
+                            <td>${mechanic.name || 'Unknown'}</td>
+                            <td>${mechanic.jobsCompleted || 0}</td>
+                            <td>⭐ ${mechanic.rating || '0.0'}</td>
+                            <td>₹${mechanic.totalEarnings || '0'}</td>
+                        `;
+                    }
+                });
+                
+                // Calculate completion rate for analytics
+                const totalMechanics = Object.keys(mechanics).length;
+                const availableMechanics = Object.values(mechanics).filter(m => m.status === 'available').length;
+                const completionRate = totalMechanics > 0 ? Math.round((availableMechanics / totalMechanics) * 100) : 0;
+                
+                document.getElementById('completionRate').textContent = completionRate + '%';
+                
+                // Update dashboard with active mechanics count
+                await firebase.database().ref('dashboard').update({
+                    activeMechanics: availableMechanics
+                });
+                
+            } catch (error) {
+                console.error('Error loading mechanics data:', error);
+            }
+        }
+
+        // Load Shop Profile
+        async function loadShopProfile() {
+            try {
+                const snapshot = await firebase.database().ref('shopProfile').once('value');
+                const profile = snapshot.val() || {};
+                
+                if (profile) {
+                    document.getElementById('shopName').value = profile.shopName || '';
+                    document.getElementById('ownerName').value = profile.ownerName || '';
+                    document.getElementById('shopPhone').value = profile.phone || '';
+                    document.getElementById('shopEmail').value = profile.email || '';
+                    document.getElementById('shopDescription').value = profile.description || '';
+                    document.getElementById('serviceRadius').value = profile.serviceRadius || '20';
+                    document.getElementById('shopRating').value = profile.rating || '0.0';
+                    
+                    alert('Shop profile loaded successfully!');
+                }
+            } catch (error) {
+                console.error('Error loading shop profile:', error);
+                alert('Error loading shop profile: ' + error.message);
+            }
+        }
+
+        // Save Shop Profile
+        async function saveShopProfile() {
+            try {
+                const shopProfile = {
+                    shopName: document.getElementById('shopName').value,
+                    ownerName: document.getElementById('ownerName').value,
+                    phone: document.getElementById('shopPhone').value,
+                    email: document.getElementById('shopEmail').value,
+                    description: document.getElementById('shopDescription').value,
+                    serviceRadius: document.getElementById('serviceRadius').value,
+                    lastUpdated: new Date().toISOString()
+                };
+                
+                await firebase.database().ref('shopProfile').set(shopProfile);
+                alert('Shop profile saved successfully!');
+            } catch (error) {
+                console.error('Error saving shop profile:', error);
+                alert('Error saving shop profile: ' + error.message);
+            }
+        }
+
+        // Update Request Status
+        async function updateRequestStatus(requestId, status) {
+            try {
+                await firebase.database().ref(`serviceRequests/${requestId}`).update({
+                    status: status,
+                    updatedAt: new Date().toISOString()
+                });
+                
+                alert(`Request #${requestId} ${status} successfully!`);
+                loadServiceRequests(); // Refresh the data
+            } catch (error) {
+                console.error('Error updating request status:', error);
+                alert('Error updating request: ' + error.message);
+            }
+        }
+
+        // View Request Details
+        function viewRequestDetails(requestId) {
+            alert(`Viewing details for request #${requestId}\nThis would open a detailed view modal in a complete implementation.`);
+        }
+
+        // Add New Mechanic
+        function addNewMechanic() {
+            const name = prompt('Enter mechanic name:');
+            if (!name) return;
+            
+            const phone = prompt('Enter phone number:');
+            const skills = prompt('Enter skills (comma separated):');
+            
+            const newMechanic = {
+                name: name,
+                phone: phone || '',
+                skills: skills || '',
+                status: 'available',
+                rating: '0.0',
+                jobsCompleted: 0,
+                totalEarnings: 0,
+                createdAt: new Date().toISOString()
+            };
+            
+            // Generate a unique ID
+            const mechanicId = 'MECH-' + Date.now();
+            
+            firebase.database().ref(`mechanics/${mechanicId}`).set(newMechanic)
+                .then(() => {
+                    alert('Mechanic added successfully!');
+                    loadMechanicsData();
+                })
+                .catch(error => {
+                    console.error('Error adding mechanic:', error);
+                    alert('Error adding mechanic: ' + error.message);
+                });
+        }
+
+        // Edit Mechanic
+        function editMechanic(mechanicId) {
+            alert(`Editing mechanic #${mechanicId}\nThis would open an edit form in a complete implementation.`);
+        }
+
+        // Delete Mechanic
+        function deleteMechanic(mechanicId) {
+            if (confirm(`Are you sure you want to remove mechanic #${mechanicId}?`)) {
+                firebase.database().ref(`mechanics/${mechanicId}`).remove()
+                    .then(() => {
+                        alert('Mechanic removed successfully!');
+                        loadMechanicsData();
+                    })
+                    .catch(error => {
+                        console.error('Error removing mechanic:', error);
+                        alert('Error removing mechanic: ' + error.message);
+                    });
+            }
+        }
+
+        // Refresh All Data
+        async function refreshAllData() {
+            try {
+                document.body.classList.add('loading');
+                
+                await Promise.all([
+                    loadDashboardData(),
+                    loadServiceRequests(),
+                    loadEarningsData(),
+                    loadReviewsData(),
+                    loadMechanicsData()
+                ]);
+                
+                alert('All data refreshed successfully!');
+            } catch (error) {
+                console.error('Error refreshing data:', error);
+                alert('Error refreshing data: ' + error.message);
+            } finally {
+                document.body.classList.remove('loading');
+            }
+        }
+
+        // Export Data
+        async function exportData() {
+            try {
+                const sections = [
+                    'dashboard',
+                    'serviceRequests',
+                    'earnings',
+                    'reviews',
+                    'mechanics',
+                    'shopProfile'
+                ];
+                
+                const data = {};
+                
+                for (const section of sections) {
+                    const snapshot = await firebase.database().ref(section).once('value');
+                    data[section] = snapshot.val() || {};
+                }
+                
+                const dataStr = JSON.stringify(data, null, 2);
+                const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+                
+                const exportFileDefaultName = `onroadassist-export-${new Date().toISOString().split('T')[0]}.json`;
+                
+                const linkElement = document.createElement('a');
+                linkElement.setAttribute('href', dataUri);
+                linkElement.setAttribute('download', exportFileDefaultName);
+                linkElement.click();
+                
+                alert('Data exported successfully!');
+            } catch (error) {
+                console.error('Error exporting data:', error);
+                alert('Error exporting data: ' + error.message);
+            }
+        }
+
+        // Initialize all data when page loads
+        window.addEventListener('load', async () => {
+            // Check if Firebase is initialized
+            if (typeof firebase === 'undefined' || !firebase.database) {
+                console.error('Firebase not loaded properly');
+                alert('Error: Firebase SDK not loaded. Please check your internet connection.');
+                return;
+            }
+            
+            try {
+                // Load all data
+                await refreshAllData();
+                
+                // Set up real-time listeners if enabled
+                if (document.getElementById('realTimeUpdates').checked) {
+                    // Listen for new service requests
+                    firebase.database().ref('serviceRequests').on('value', loadServiceRequests);
+                    
+                    // Listen for earnings updates
+                    firebase.database().ref('earnings').on('value', loadEarningsData);
+                    
+                    // Listen for review updates
+                    firebase.database().ref('reviews').on('value', loadReviewsData);
+                }
+                
+                console.log('Admin panel initialized successfully');
+            } catch (error) {
+                console.error('Error initializing admin panel:', error);
+                alert('Error loading data: ' + error.message);
+            }
+        });
+
+        // Toggle sidebar on mobile
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const hamburger = document.querySelector('.hamburger');
+            sidebar.classList.toggle('active');
+            hamburger.classList.toggle('active');
+        }
+
+        // Show specific section
+        function showSection(sectionId) {
+            // Hide all sections
+            const sections = document.querySelectorAll('.content-section');
+            sections.forEach(section => {
+                section.classList.remove('active');
+            });
+
+            // Show selected section
+            const targetSection = document.getElementById(sectionId);
+            if (targetSection) {
+                targetSection.classList.add('active');
+            }
+
+            // Update sidebar active state
+            const menuLinks = document.querySelectorAll('.sidebar-menu a');
+            menuLinks.forEach(link => {
+                link.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            // Close sidebar on mobile after selection
+            if (window.innerWidth <= 768) {
+                toggleSidebar();
+            }
+
+            // Scroll to top
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            // Load specific data for the section
+            switch(sectionId) {
+                case 'dashboard':
+                    loadDashboardData();
+                    break;
+                case 'requests':
+                    loadServiceRequests();
+                    break;
+                case 'earnings':
+                    loadEarningsData();
+                    break;
+                case 'reviews':
+                    loadReviewsData();
+                    break;
+                case 'mechanics':
+                    loadMechanicsData();
+                    break;
+                case 'shop-profile':
+                    loadShopProfile();
+                    break;
+            }
+        }
+
+        // Image upload preview (kept from original)
+        document.addEventListener('DOMContentLoaded', function() {
+            const fileInput = document.getElementById('fileInput');
+            if (fileInput) {
+                fileInput.addEventListener('change', function(e) {
+                    const files = e.target.files;
+                    const previewContainer = document.getElementById('imagePreview');
+                    if (previewContainer) {
+                        previewContainer.innerHTML = '';
+
+                        for (let i = 0; i < files.length; i++) {
+                            const file = files[i];
+                            const reader = new FileReader();
+
+                            reader.onload = function(e) {
+                                const previewDiv = document.createElement('div');
+                                previewDiv.className = 'image-preview';
+                                previewDiv.innerHTML = `
+                                    <img src="${e.target.result}" alt="Preview">
+                                    <button class="remove-btn" onclick="this.parentElement.remove()">×</button>
+                                `;
+                                previewContainer.appendChild(previewDiv);
+                            };
+
+                            reader.readAsDataURL(file);
+                        }
+                    }
+                });
+            }
+        });
+        
+        // Close sidebar when clicking outside on mobile
+        document.addEventListener('click', function(e) {
+            const sidebar = document.getElementById('sidebar');
+            const hamburger = document.querySelector('.hamburger');
+            
+            if (window.innerWidth <= 768 && 
+                sidebar.classList.contains('active') && 
+                !sidebar.contains(e.target) && 
+                !hamburger.contains(e.target)) {
+                toggleSidebar();
+            }
+        });
+
+        // Auto-refresh data every 30 seconds
+        setInterval(() => {
+            if (document.getElementById('realTimeUpdates').checked) {
+                loadDashboardData();
+            }
+        }, 30000);
+    </script>
+</body>
+</html>

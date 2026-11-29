@@ -1,0 +1,193 @@
+{
+  "rules": {
+    // Admin emails for mechanic lookup
+    "admin_emails": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // User profiles (customers, admins, mechanics)
+    "users": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // Shop details and profiles
+    "shop_details": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // Optimized shop locations for queries
+    "shop_locations": {
+      ".read": "auth != null",
+      "$shopId": {
+        ".write": "auth != null && auth.uid === $shopId"
+      }
+    },
+    
+    // Mechanic requests from mechanics to shops
+    "mechanic_requests": {
+      ".read": "auth != null",
+      "$shopId": {
+        ".write": "auth != null"
+      }
+    },
+    
+    // Mechanics profiles
+    "mechanics": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && (auth.uid === $uid || root.child('shop_details/'+auth.uid).exists())"
+      }
+    },
+    
+    // Customer service requests
+    "customer_requests": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    
+    // Shop-specific requests (duplicate for faster queries)
+    "shop_requests": {
+      "$shopId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    
+    // Active jobs assigned to mechanics
+    "active_jobs": {
+      ".read": "auth != null",
+      "$mechanicId": {
+        ".write": "auth != null && (auth.uid === $mechanicId || root.child('shop_details/'+auth.uid).exists())"
+      }
+    },
+    
+    // Job history (completed jobs)
+    "job_history": {
+      "$mechanicId": {
+        ".read": "auth != null && auth.uid === $mechanicId",
+        ".write": "auth != null && auth.uid === $mechanicId"
+      }
+    },
+    
+    // Earnings and payments
+    "earnings": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // Reviews and ratings
+    "reviews": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    
+    // Location tracking - mechanic locations
+    "mechanic_locations": {
+      ".read": "auth != null",
+      "$mechanicId": {
+        ".write": "auth != null && auth.uid === $mechanicId"
+      }
+    },
+    
+    // Public tracking locations (for sharing)
+    "tracking_locations": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    
+    // Public locations (no auth required for reading)
+    "public_locations": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    
+    // Shop mechanics relationship
+    "shop_mechanics": {
+      "$shopId": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('shop_details/'+auth.uid).exists()"
+      }
+    },
+    
+    // Admin messages/chat
+    "admin_messages": {
+      "$shopId": {
+        "$mechanicId": {
+          ".read": "auth != null && (auth.uid === $shopId || auth.uid === $mechanicId)",
+          ".write": "auth != null && (auth.uid === $shopId || auth.uid === $mechanicId)"
+        }
+      }
+    },
+    
+    // Notifications
+    "notifications": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null"
+      }
+    },
+    
+    // Admin settings
+    "admin_settings": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // Mechanic settings
+    "mechanic_settings": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // Tracked devices history
+    "tracked_devices": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null && auth.uid === $userId"
+      }
+    },
+    
+    // Customer favorites/bookmarks
+    "customer_favorites": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null && auth.uid === $userId"
+      }
+    },
+    
+    // Customer booking history
+    "customer_bookings": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null && auth.uid === $userId"
+      }
+    },
+    
+    // Analytics data
+    "analytics": {
+      "$shopId": {
+        ".read": "auth != null && auth.uid === $shopId",
+        ".write": "auth != null && auth.uid === $shopId"
+      }
+    },
+    
+    // Helper for testing
+    ".write": "false",
+    ".read": "false"
+  }
+}

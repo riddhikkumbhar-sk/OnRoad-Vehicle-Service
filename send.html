@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>DEBUG - Track Mechanic</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body { font-family: Arial; padding: 20px; }
+        .debug-box { 
+            background: #333; 
+            color: #0f0; 
+            padding: 15px; 
+            border-radius: 5px; 
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 14px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        #map { height: 400px; border: 2px solid #ccc; margin: 10px 0; }
+        button { padding: 10px; margin: 5px; background: #0066cc; color: white; border: none; cursor: pointer; }
+        .success { color: #0f0; }
+        .error { color: #f00; }
+    </style>
+</head>
+<body>
+    <h1>🔧 DEBUG - Track Mechanic</h1>
+    
+    <div>
+        <input type="text" id="trackId" placeholder="MECH_USR_G9PGSN" value="MECH_USR_G9PGSN">
+        <button onclick="startTracking()">Track</button>
+        <button onclick="writeTestData()">Write Test Data</button>
+        <button onclick="checkAllPaths()">Check All Firebase Paths</button>
+    </div>
+    
+    <div id="debug" class="debug-box">
+        Ready...
+    </div>
+    
+    <div id="map"></div>
+    
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    
+    <script>
+        // Your Firebase config
+        const firebaseConfig = {
+            apiKey: "AIzaSyCPs_NSfQvk7AkHXBqHlHxLN2L8tMQCmnM",
+            authDomain: "onroadassest.firebaseapp.com",
+            databaseURL: "https://onroadassest-default-rtdb.firebaseio.com",
+            projectId: "onroadassest",
+            storageBucket: "onroadassest.firebasestorage.app",
+            messagingSenderId: "894270726321",
+            appId: "1:894270726321:web:39ed2c38dd69449f6d0290",
+            measurementId: "G-GV418TMBC0"
+        };
+        
+        // Initialize
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        
+        let map = null;
+        let marker = null;
+        
+        function log(msg, type = 'info') {
+            const debug = document.getElementById('debug');
+            const time = new Date().toLocaleTimeString();
+            debug.innerHTML += `<div class="${type}">[${time}] ${msg}</div>`;
+            debug.scrollTop = debug.scrollHeight;
+            console.log(msg);
+        }
+        
+        function initMap() {
+            map = L.map('map').setView([19.0760, 72.8777], 12);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+            log("Map initialized", 'success');
+        }
+        
+        function startTracking() {
+            const trackId = document.getElementById('trackId').value.trim();
+            if (!trackId) {
+                log("❌ No tracking ID entered", 'error');
+                return;
+            }
+            
+            log(`🔍 Looking for: ${trackId}`);
+            
+            // Try multiple paths
+            const paths = [
+                `tracking_locations/${trackId}`,
+                `mechanic_locations/${trackId}`,
+                `public_locations/${trackId}`,
+                `locations/${trackId}`,
+                `mechanics/${trackId}/location`,
+                `mechanics/${trackId}`  // Check if mechanic exists
+            ];
+            
+            paths.forEach(path => {
+                db.ref(path).on('value', (snap) => {
+                    const data = snap.val();
+                    if (data) {
+                        log(`✅ Found data at: ${path}`, 'success');
+                        log(`📊 Data: ${JSON.stringify(data).substring(0, 200)}...`);
+                        
+                        if (data.latitude && data.longitude) {
+                            updateMap(data.latitude, data.longitude, data.mechanicName || "Mechanic");
+                        } else if (data.lat && data.lng) {
+                            updateMap(data.lat, data.lng, data.name || "Mechanic");
+                        }
+                    }
+                }, (error) => {
+                    log(`❌ Error reading ${path}: ${error.message}`, 'error');
+                });
+            });
+        }
+        
+        function checkAllPaths() {
+            const trackId = document.getElementById('trackId').value.trim();
+            log("🔎 Checking ALL possible Firebase paths...");
+            
+            const allPaths = [
+                'tracking_locations/',
+                'mechanic_locations/',
+                'public_locations/',
+                'locations/',
+                'mechanics/'
+            ];
+            
+            allPaths.forEach(basePath => {
+                db.ref(basePath).once('value').then((snap) => {
+                    const data = snap.val();
+                    if (data) {
+                        const keys = Object.keys(data);
+                        log(`📁 Path: ${basePath} has ${keys.length} entries`);
+                        if (keys.length > 0) {
+                            keys.forEach(key => {
+                                if (key.includes(trackId) || trackId.includes(key)) {
+                                    log(`🎯 Found matching key: ${key}`, 'success');
+                                }
+                            });
+                        }
+                    } else {
+                        log(`📁 Path: ${basePath} is empty`);
+                    }
+                }).catch(error => {
+                    log(`❌ Cannot read ${basePath}: ${error.message}`, 'error');
+                });
+            });
+        }
+        
+        function writeTestData() {
+            const trackId = document.getElementById('trackId').value.trim();
+            if (!trackId) {
+                log("❌ Enter tracking ID first", 'error');
+                return;
+            }
+            
+            log(`📝 Writing test data for: ${trackId}`);
+            
+            const testData = {
+                latitude: 19.0760 + (Math.random() * 0.01),
+                longitude: 72.8777 + (Math.random() * 0.01),
+                mechanicName: "Test Mechanic",
+                timestamp: Date.now(),
+                accuracy: 25,
+                speed: 10,
+                trackingId: trackId,
+                isOnline: true
+            };
+            
+            // Try to write to different paths
+            const pathsToTry = [
+                `tracking_locations/${trackId}`,
+                `public_locations/${trackId}`,
+                `test_locations/${trackId}`
+            ];
+            
+            pathsToTry.forEach(path => {
+                db.ref(path).set(testData)
+                    .then(() => {
+                        log(`✅ Wrote to: ${path}`, 'success');
+                        log(`📍 Location: ${testData.latitude}, ${testData.longitude}`);
+                    })
+                    .catch(error => {
+                        log(`❌ Failed to write to ${path}: ${error.message}`, 'error');
+                    });
+            });
+        }
+        
+        function updateMap(lat, lng, name) {
+            if (!marker) {
+                marker = L.marker([lat, lng])
+                    .addTo(map)
+                    .bindPopup(`<b>${name}</b><br>${lat}, ${lng}`)
+                    .openPopup();
+                map.setView([lat, lng], 15);
+            } else {
+                marker.setLatLng([lat, lng]);
+                marker.setPopupContent(`<b>${name}</b><br>${lat}, ${lng}`);
+            }
+            log(`📍 Map updated: ${lat}, ${lng}`, 'success');
+        }
+        
+        // Check Firebase connection
+        function checkConnection() {
+            db.ref('.info/connected').on('value', (snap) => {
+                if (snap.val() === true) {
+                    log("✅ Firebase CONNECTED", 'success');
+                } else {
+                    log("❌ Firebase DISCONNECTED", 'error');
+                }
+            });
+        }
+        
+        // Initialize
+        window.onload = function() {
+            initMap();
+            checkConnection();
+            log("DEBUG tool ready");
+            
+            // Auto-check common paths
+            setTimeout(() => {
+                log("Auto-checking Firebase structure...");
+                checkAllPaths();
+            }, 1000);
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OnRoadAssist - Admin Dashboard (Updated)</title>
+    
+    <!-- Firebase SDK v8 (keeps existing usage in file) -->
+     <!-- Firebase v8 -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+         * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            overflow-x: hidden;
+            background: #f8f9fa;
+        }
+
+        /* Navigation Bar */
+        nav {
+            background: linear-gradient(135deg, #0066ff 0%, #004acc 100%);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(0, 102, 255, 0.2);
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logo::before {
+            content: "🚗";
+            font-size: 2rem;
+        }
+
+        .admin-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .admin-avatar {
+            width: 40px;
+            height: 40px;
+            background: #ffd700;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #0066ff;
+        }
+
+        .admin-name {
+            color: white;
+            font-weight: 600;
+        }
+
+        .btn-logout {
+            padding: 0.6rem 1.2rem;
+            border: 2px solid white;
+            border-radius: 25px;
+            background: transparent;
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-logout:hover {
+            background: white;
+            color: #0066ff;
+        }
+
+        .hamburger {
+            display: none;
+            flex-direction: column;
+            cursor: pointer;
+            gap: 4px;
+        }
+
+        .hamburger span {
+            width: 25px;
+            height: 3px;
+            background: white;
+            border-radius: 2px;
+            transition: all 0.3s ease;
+        }
+
+        /* Dashboard Layout */
+        .dashboard-container {
+            display: flex;
+            min-height: calc(100vh - 70px);
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 260px;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+            padding: 2rem 0;
+            position: sticky;
+            top: 70px;
+            height: calc(100vh - 70px);
+            overflow-y: auto;
+            transition: all 0.3s ease;
+        }
+
+        .sidebar-menu {
+            list-style: none;
+        }
+
+        .sidebar-menu li {
+            margin-bottom: 0.5rem;
+        }
+
+        .sidebar-menu a {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem 2rem;
+            color: #666;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .sidebar-menu a:hover,
+        .sidebar-menu a.active {
+            background: linear-gradient(135deg, #0066ff 0%, #004acc 100%);
+            color: white;
+            border-left: 4px solid #ffd700;
+        }
+
+        .sidebar-menu .icon {
+            font-size: 1.3rem;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+
+        /* KPI Cards */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .kpi-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 102, 255, 0.2);
+        }
+
+        .kpi-icon {
+            font-size: 2.5rem;
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+        }
+
+        .kpi-icon.pending { background: #fff3cd; }
+        .kpi-icon.active { background: #d1ecf1; }
+        .kpi-icon.earnings { background: #d4edda; }
+        .kpi-icon.rating { background: #f8d7da; }
+
+        .kpi-content h3 {
+            font-size: 2rem;
+            color: #0066ff;
+            margin-bottom: 0.3rem;
+        }
+
+        .kpi-content p {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        /* Section Title */
+        .section-title {
+            font-size: 1.8rem;
+            color: #0066ff;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Request Cards */
+        .requests-grid {
+            display: grid;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .request-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            border-left: 4px solid #0066ff;
+        }
+
+        .request-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .request-id {
+            font-weight: bold;
+            color: #0066ff;
+            font-size: 1.1rem;
+        }
+
+        .status-badge {
+            padding: 0.3rem 1rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .status-badge.pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-badge.active {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .status-badge.completed {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .request-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .detail-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #666;
+        }
+
+        .detail-item strong {
+            color: #333;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 0.6rem 1.2rem;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .btn-accept {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-accept:hover {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+
+        .btn-assign {
+            background: #0066ff;
+            color: white;
+        }
+
+        .btn-assign:hover {
+            background: #004acc;
+            transform: translateY(-2px);
+        }
+
+        .btn-reject {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-reject:hover {
+            background: #c82333;
+            transform: translateY(-2px);
+        }
+
+        .btn-view {
+            background: #ffc107;
+            color: #333;
+        }
+
+        .btn-view:hover {
+            background: #e0a800;
+            transform: translateY(-2px);
+        }
+
+        /* Shop Profile Form */
+        .form-container {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 0.8rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-family: inherit;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #0066ff;
+            box-shadow: 0 0 8px rgba(0, 102, 255, 0.2);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+        }
+
+        /* Image Upload */
+        .image-upload-area {
+            border: 2px dashed #0066ff;
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+            background: #f0f8ff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .image-upload-area:hover {
+            background: #e6f2ff;
+            border-color: #004acc;
+        }
+
+        .image-upload-area input[type="file"] {
+            display: none;
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            color: #0066ff;
+            margin-bottom: 1rem;
+        }
+
+        .image-preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .image-preview {
+            position: relative;
+            width: 100%;
+            height: 150px;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .image-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .image-preview .remove-btn {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Map Container */
+        .map-container {
+            width: 100%;
+            height: 400px;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #e0e0e0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+        }
+
+        /* Chart Container */
+        .chart-container {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+        }
+
+        .chart-placeholder {
+            width: 100%;
+            height: 300px;
+            background: linear-gradient(135deg, #f0f8ff 0%, #e6f2ff 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #0066ff;
+            font-size: 1.2rem;
+        }
+
+        /* Table */
+        .data-table {
+            width: 100%;
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .data-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .data-table th {
+            background: linear-gradient(135deg, #0066ff 0%, #004acc 100%);
+            color: white;
+            padding: 1rem;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .data-table td {
+            padding: 1rem;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .data-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1024px) {
+            .sidebar {
+                width: 220px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .hamburger {
+                display: flex;
+            }
+
+            .admin-name {
+                display: none;
+            }
+
+            .sidebar {
+                position: fixed;
+                left: -260px;
+                top: 70px;
+                z-index: 999;
+                transition: left 0.3s ease;
+            }
+
+            .sidebar.active {
+                left: 0;
+            }
+
+            .main-content {
+                padding: 1.5rem;
+            }
+
+            .kpi-grid {
+                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            }
+
+            .request-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .action-buttons {
+                width: 100%;
+            }
+
+            .btn {
+                flex: 1;
+                min-width: 120px;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 480px) {
+            nav {
+                padding: 1rem;
+            }
+
+            .logo {
+                font-size: 1.5rem;
+            }
+
+            .main-content {
+                padding: 1rem;
+            }
+
+            .kpi-card {
+                padding: 1rem;
+            }
+
+            .kpi-icon {
+                font-size: 2rem;
+                width: 50px;
+                height: 50px;
+            }
+
+            .kpi-content h3 {
+                font-size: 1.5rem;
+            }
+
+            .section-title {
+                font-size: 1.5rem;
+            }
+
+            .request-card {
+                padding: 1rem;
+            }
+
+            .form-container {
+                padding: 1.5rem;
+            }
+
+            .data-table {
+                overflow-x: auto;
+            }
+        }
+
+        .hamburger.active span:nth-child(1) {
+            transform: rotate(45deg) translate(5px, 5px);
+        }
+
+        .hamburger.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .hamburger.active span:nth-child(3) {
+            transform: rotate(-45deg) translate(7px, -6px);
+        }
+
+        /* Hide sections by default */
+        .content-section {
+            display: none;
+        }
+
+        .content-section.active {
+            display: block;
+        }
+
+        /* Loading States */
+        .loading {
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        .loading::after {
+            content: " (Loading...)";
+            font-size: 0.8em;
+            color: #666;
+        }
+
+        /* Database Connection Status */
+        .db-status {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            z-index: 1001;
+            display: none;
+        }
+
+        .db-status.connected {
+            background: #28a745;
+            color: white;
+            display: block;
+        }
+
+        .db-status.disconnected {
+            background: #dc3545;
+            color: white;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav>
+        <div class="logo">OnRoadAssist Admin</div>
+        <div class="admin-info">
+            <div class="admin-avatar" id="adminAvatar">AM</div>
+            <span class="admin-name" id="adminName">Loading...</span>
+            <button class="btn-logout" onclick="logout()">Logout</button>
+        </div>
+        <div class="hamburger" onclick="toggleSidebar()"><span></span><span></span><span></span></div>
+    </nav>
+
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <ul class="sidebar-menu">
+                <li><a href="#" class="active" onclick="showSection('dashboard', this); return false;">📊 Dashboard</a></li>
+                <li><a href="#" onclick="showSection('requests', this); return false;">📋 Service Requests</a></li>
+                <li><a href="#" onclick="showSection('active-jobs', this); return false;">🚗 Active Jobs</a></li>
+                <li><a href="#" onclick="showSection('shop-profile', this); return false;">🏪 Shop Profile</a></li>
+                <li><a href="#" onclick="showSection('mechanics', this); return false;">👷 Mechanics / Staff</a></li>
+                <li><a href="#" onclick="showSection('earnings', this); return false;">💰 Earnings & Payments</a></li>
+                <li><a href="#" onclick="showSection('reviews', this); return false;">⭐ Reviews & Ratings</a></li>
+                <li><a href="#" onclick="showSection('analytics', this); return false;">📈 Reports & Analytics</a></li>
+                <li><a href="#" onclick="showSection('settings', this); return false;">⚙️ Settings</a></li>
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div id="dashboard" class="content-section active">
+                <h1 class="section-title">📊 Dashboard Overview</h1>
+                <div class="kpi-grid">
+                    <div class="kpi-card"><div class="kpi-icon pending">⏳</div><div class="kpi-content"><h3 id="pendingRequests">0</h3><p>Pending Requests</p></div></div>
+                    <div class="kpi-card"><div class="kpi-icon active">🚗</div><div class="kpi-content"><h3 id="activeJobs">0</h3><p>Active Jobs</p></div></div>
+                    <div class="kpi-card"><div class="kpi-icon earnings">💰</div><div class="kpi-content"><h3 id="todayEarnings">₹0</h3><p>Today's Earnings</p></div></div>
+                    <div class="kpi-card"><div class="kpi-icon rating">⭐</div><div class="kpi-content"><h3 id="avgRating">0.0</h3><p>Average Rating</p></div></div>
+                </div>
+
+                <h2 class="section-title">🔔 Recent Service Requests</h2>
+                <div class="requests-grid" id="recentRequests"></div>
+
+                <div class="chart-container"><h2 class="section-title">📈 Earnings Overview (Last 7 Days)</h2><div class="chart-placeholder">📊 Chart placeholder</div></div>
+            </div>
+
+            <div id="requests" class="content-section section-disabled">
+                <h1 class="section-title">📋 All Service Requests</h1>
+                <div class="data-table"><table><thead><tr><th>Request ID</th><th>Customer</th><th>Service Type</th><th>Location</th><th>Status</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
+            </div>
+
+            <div id="active-jobs" class="content-section section-disabled">
+                <h1 class="section-title">🚗 Active Jobs Tracking</h1>
+                <div class="map-container">🗺️ Live Map: Real-time tracking of mechanics would appear here</div>
+                <div class="requests-grid" id="activeJobsList"></div>
+            </div>
+
+            <!-- Shop Profile -->
+            <div id="shop-profile" class="content-section">
+                <h1 class="section-title">🏪 Shop Profile Management</h1>
+
+                <div class="form-container">
+                    <h3 style="color:#0066ff; margin-bottom:1.5rem;" id="shopFormTitle">Add Shop Details</h3>
+
+                    <!-- Added id to form for reset functionality -->
+                    <form id="shopForm" onsubmit="event.preventDefault(); saveShopDetails();">
+                        <div class="form-row">
+                            <div class="form-group"><label>Shop Name *</label><input type="text" id="shopName" placeholder="Enter shop name" required></div>
+                            <div class="form-group"><label>Owner / Manager Name *</label><input type="text" id="ownerName" placeholder="Enter owner name" required></div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group"><label>Phone Number *</label><input type="tel" id="shopPhone" placeholder="+91 9876543210" required></div>
+                            <div class="form-group"><label>Email</label><input type="email" id="shopEmail" placeholder="shop@example.com"></div>
+                        </div>
+
+                        <div class="form-group"><label>Shop Description</label><textarea id="shopDescription" rows="3" placeholder="Brief description of your shop and services"></textarea></div>
+
+                        <div class="form-group"><label>Service Types Offered *</label><select id="shopServices" multiple style="height:120px;"><option value="towing">Towing Service</option><option value="tyre">Tyre Replacement</option><option value="fuel">Fuel Delivery</option><option value="battery">Battery Jump Start</option><option value="mechanic">Mechanical Repair</option><option value="diagnostics">Vehicle Diagnostics</option></select><small>Hold Ctrl/Cmd to select multiple</small></div>
+
+                        <div class="form-row">
+                            <div class="form-group"><label>Operating Hours</label><input type="text" id="operatingHours" placeholder="Mon-Sat: 8AM-8PM" value="24/7"></div>
+                            <div class="form-group"><label>Service Area Radius (km)</label><input type="number" id="serviceRadius" placeholder="15" value="20"></div>
+                        </div>
+
+                        <div class="form-group"><label>Shop Address *</label><input type="text" id="shopAddress" placeholder="Search or enter address"></div>
+
+                        <div class="form-group"><label>Location (Map Picker)</label><div class="map-container" style="cursor:pointer;">🗺️ Click to set location on map or drag marker</div><div class="form-row"><input type="text" id="latitude" placeholder="Latitude" value="18.5204"><input type="text" id="longitude" placeholder="Longitude" value="73.8567"></div></div>
+
+                        <div class="form-group"><label>Shop Images *</label><div class="image-upload-area" onclick="document.getElementById('fileInput').click()"><div class="upload-icon">📷</div><p><strong>Drag photos here or click to browse</strong></p><small>Recommended: JPG/PNG; max 5 MB per image</small><input type="file" id="fileInput" accept="image/*" multiple></div><div class="image-preview-grid" id="imagePreview"></div></div>
+
+                        <div class="form-row"><div class="form-group"><label>Payment Methods Accepted</label><input type="text" id="paymentMethods" placeholder="Cash, Card, UPI, etc." value="Cash, UPI, Card"></div><div class="form-group"><label>Website / Social Links</label><input type="text" id="websiteLink" placeholder="https://yourwebsite.com"></div></div>
+
+                        <div class="form-group"><label>Verification Documents (Optional)</label><input type="file" id="verificationDocs" accept=".pdf,.jpg,.png" multiple><small>Upload business license, ID proof, etc.</small></div>
+
+                        <div class="form-group"><label style="display:flex; align-items:center; gap:.5rem;"><input type="checkbox" id="isActive" checked style="width:auto;"><span>Active (Accept new service requests)</span></label></div>
+
+                        <div class="action-buttons">
+                            <button class="btn btn-view" type="button" onclick="previewShop()">👁️ Preview Shop Page</button>
+                            <button class="btn btn-accept" type="submit">✓ Save Shop Details</button>
+                            <button class="btn btn-reject" type="button" onclick="resetForm()">✗ Reset</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div id="mechanics" class="content-section section-disabled"><h1 class="section-title">👷 Mechanics / Staff Management</h1></div>
+            <div id="earnings" class="content-section section-disabled"><h1 class="section-title">💰 Earnings & Payments</h1></div>
+            <div id="reviews" class="content-section section-disabled"><h1 class="section-title">⭐ Reviews & Ratings</h1></div>
+            <div id="analytics" class="content-section section-disabled"><h1 class="section-title">📈 Reports & Analytics</h1></div>
+            <div id="settings" class="content-section section-disabled"><h1 class="section-title">⚙️ Settings</h1></div>
+        </main>
+    </div>
+
+    <!-- Setup Required Popup -->
+    <div class="modal-overlay" id="setupModal" style="display:none; align-items:center; justify-content:center; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:2000;">
+        <div class="modal-content" style="background:white; padding:2.5rem; border-radius:20px; max-width:520px; text-align:center;">
+            <div class="modal-icon">🏪</div>
+            <h2>Welcome to Your Admin Dashboard!</h2>
+            <p>Before you can access all features, please complete your shop profile setup.</p>
+            <div class="modal-buttons"><button class="modal-btn primary" onclick="closeSetupModal()">Add Shop Details</button><button class="modal-btn secondary" onclick="logout()">Logout</button></div>
+        </div>
+    </div>
+
+    <script>
+        // Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCPs_NSfQvk7AkHXBqHlHxLN2L8tMQCmnM",
+            authDomain: "onroadassest.firebaseapp.com",
+            databaseURL: "https://onroadassest-default-rtdb.firebaseio.com",
+            projectId: "onroadassest",
+            storageBucket: "onroadassest.firebasestorage.app",
+            messagingSenderId: "894270726321",
+            appId: "1:894270726321:web:39ed2c38dd69449f6d0290",
+            measurementId: "G-GV418TMBC0"
+        };
+
+        // Initialize Firebase (v8 style)
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const database = firebase.database();
+
+        let currentAdmin = null;
+        let shopDetails = null;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            checkAuthStatus();
+            setupEventListeners();
+        });
+
+        function checkAuthStatus() {
+            auth.onAuthStateChanged((user) => {
+                if (user) {
+                    fetchAdminData(user.uid);
+                } else {
+                    window.location.href = 'login.html';
+                }
+            });
+        }
+
+        // Fetches admin info and shop details — simplified & correct: ONLY reads shop_details/<uid>
+        function fetchAdminData(userId) {
+            const userRef = database.ref('users/' + userId);
+            const myShopRef = database.ref('shop_details/' + userId);
+
+            // Get admin data
+            userRef.once('value').then((snapshot) => {
+                if (snapshot.exists()) {
+                    currentAdmin = snapshot.val();
+                    updateAdminUI(currentAdmin);
+                }
+            }).catch(err => {
+                console.error('Error fetching user data:', err);
+            });
+
+            // Load shop details directly from shop_details/<uid>
+            myShopRef.once('value').then((snapshot) => {
+                if (snapshot.exists()) {
+                    shopDetails = snapshot.val();
+                    populateShopForm(shopDetails);
+                    enableAllSections();
+                    loadDashboardData();
+                } else {
+                    // No shop for this admin yet -> show setup
+                    showSetupPopup();
+                }
+            }).catch(err => {
+                console.error('Error fetching shop details:', err);
+                showSetupPopup();
+            });
+        }
+
+        function showSetupPopup() {
+            document.getElementById('setupModal').style.display = 'flex';
+            disableAllSectionsExceptShop();
+            showSection('shop-profile');
+        }
+
+        function closeSetupModal() {
+            document.getElementById('setupModal').style.display = 'none';
+            showSection('shop-profile');
+        }
+
+        function updateAdminUI(adminData) {
+            document.getElementById('adminName').textContent = adminData.name || 'Admin';
+            document.getElementById('adminAvatar').textContent = adminData.name ? adminData.name.charAt(0).toUpperCase() : 'A';
+        }
+
+        function populateShopForm(shopData) {
+            document.getElementById('shopName').value = shopData.shopName || '';
+            document.getElementById('ownerName').value = shopData.ownerName || '';
+            document.getElementById('shopPhone').value = shopData.phone || '';
+            document.getElementById('shopEmail').value = shopData.email || '';
+            document.getElementById('shopDescription').value = shopData.description || '';
+            document.getElementById('operatingHours').value = shopData.operatingHours || '24/7';
+            document.getElementById('serviceRadius').value = shopData.serviceRadius || '20';
+            document.getElementById('shopAddress').value = shopData.address || '';
+            document.getElementById('latitude').value = shopData.latitude || '18.5204';
+            document.getElementById('longitude').value = shopData.longitude || '73.8567';
+            document.getElementById('paymentMethods').value = shopData.paymentMethods || 'Cash, UPI, Card';
+            document.getElementById('websiteLink').value = shopData.website || '';
+            document.getElementById('isActive').checked = shopData.isActive !== false;
+            document.getElementById('shopFormTitle').textContent = 'Edit Shop Details';
+
+            if (shopData.services && Array.isArray(shopData.services)) {
+                const select = document.getElementById('shopServices');
+                for (let i = 0; i < select.options.length; i++) {
+                    select.options[i].selected = shopData.services.includes(select.options[i].value);
+                }
+            }
+        }
+
+        function disableAllSectionsExceptShop() {
+            const sections = ['dashboard','requests','active-jobs','mechanics','earnings','reviews','analytics','settings'];
+            sections.forEach(section => { const el = document.getElementById(section); if (el) el.classList.add('section-disabled'); });
+        }
+
+        function enableAllSections() {
+            const sections = ['dashboard','requests','active-jobs','mechanics','earnings','reviews','analytics','settings'];
+            sections.forEach(section => { const el = document.getElementById(section); if (el) el.classList.remove('section-disabled'); });
+        }
+
+        // Save shop details under admin UID
+        function saveShopDetails() {
+            if (!auth.currentUser) { alert('Not authenticated'); return; }
+            const uid = auth.currentUser.uid;
+            const shopData = {
+                shopName: document.getElementById('shopName').value,
+                ownerName: document.getElementById('ownerName').value,
+                phone: document.getElementById('shopPhone').value,
+                email: document.getElementById('shopEmail').value,
+                description: document.getElementById('shopDescription').value,
+                services: getSelectedServices(),
+                operatingHours: document.getElementById('operatingHours').value,
+                serviceRadius: document.getElementById('serviceRadius').value,
+                address: document.getElementById('shopAddress').value,
+                latitude: document.getElementById('latitude').value,
+                longitude: document.getElementById('longitude').value,
+                paymentMethods: document.getElementById('paymentMethods').value,
+                website: document.getElementById('websiteLink').value,
+                isActive: document.getElementById('isActive').checked,
+                updatedAt: new Date().toISOString(),
+                adminId: uid
+            };
+
+            const myShopRef = database.ref('shop_details/' + uid);
+            myShopRef.set(shopData).then(() => {
+                alert('Shop details saved successfully!');
+                shopDetails = shopData;
+                enableAllSections();
+                loadDashboardData();
+                closeSetupModal();
+            }).catch(err => {
+                alert('Error saving shop details: ' + err.message);
+            });
+        }
+
+        function getSelectedServices() {
+            const select = document.getElementById('shopServices');
+            const selected = [];
+            for (let i = 0; i < select.options.length; i++) if (select.options[i].selected) selected.push(select.options[i].value);
+            return selected;
+        }
+
+        function loadDashboardData() {
+          loadMechanicRequests();
+    loadServiceRequests();
+    loadActiveJobs();
+    loadEarnings();
+    loadRatings();
+        }
+
+     function loadMechanicRequests() {
+    const uid = auth.currentUser.uid;
+    const requestsRef = database.ref('mechanic_requests/' + uid);
+
+    requestsRef.on('value', (snapshot) => {
+        if (!snapshot.exists()) {
+            document.getElementById('pendingRequests').textContent = "0";
+            return;
+        }
+
+        let data = snapshot.val();
+        let pending = 0;
+
+        Object.values(data).forEach(req => {
+            if (req.status === "pending") pending++;
+        });
+
+        document.getElementById('pendingRequests').textContent = pending;
+    });
+}
+function loadActiveJobs() {
+    const uid = auth.currentUser.uid;
+    const ref = database.ref('active_jobs/' + uid);
+
+    ref.on('value', snap => {
+        if (!snap.exists()) {
+            document.getElementById('activeJobs').textContent = "0";
+            return;
+        }
+
+        const activeCount = Object.values(snap.val()).length;
+        document.getElementById('activeJobs').textContent = activeCount;
+    });
+}
+
+
+        function loadServiceRequests() {
+    const uid = auth.currentUser.uid; // current shop/admin UID
+    const ref = database.ref("customer_requests");
+
+    ref.on("value", (snapshot) => {
+        const container = document.getElementById("recentRequests");
+        container.innerHTML = ""; // clear old list
+
+        if (!snapshot.exists()) return;
+
+        let allRequests = snapshot.val();
+        let myRequests = [];
+
+        // Filter requests for this shop only
+        Object.keys(allRequests).forEach(reqId => {
+            let req = allRequests[reqId];
+            if (req.shopId === uid) {
+                req.id = reqId;
+                myRequests.push(req);
+            }
+        });
+
+        // Sort by latest (timestamp descending)
+        myRequests.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+        // Show only last 5
+        myRequests.slice(0, 5).forEach(req => {
+            container.appendChild(createRequestCard({
+                id: req.id,
+                customer: req.customerName || "Unknown",
+                service: req.serviceType || "Service",
+                location: req.location || "Not provided",
+                time: timeAgo(req.timestamp),
+                status: req.status || "pending"
+            }));
+        });
+    });
+}
+function timeAgo(ts) {
+    if (!ts) return "Unknown";
+
+    const now = Date.now();
+    const diff = Math.floor((now - ts) / 1000);
+
+    if (diff < 60) return diff + " sec ago";
+    if (diff < 3600) return Math.floor(diff / 60) + " min ago";
+    if (diff < 86400) return Math.floor(diff / 3600) + " hrs ago";
+
+    return Math.floor(diff / 86400) + " days ago";
+}
+
+
+        function createRequestCard(request) {
+            const card = document.createElement('div'); card.className = 'request-card';
+            card.innerHTML = `
+                <div class="request-header">
+                    <span class="request-id">${request.id}</span>
+                    <span class="status-badge ${request.status}">${request.status.charAt(0).toUpperCase() + request.status.slice(1)}</span>
+                </div>
+                <div class="request-details">
+                    <div class="detail-item"> <span>👤</span> <strong>Customer:</strong> ${request.customer}</div>
+                    <div class="detail-item"> <span>🔧</span> <strong>Service:</strong> ${request.service}</div>
+                    <div class="detail-item"> <span>📍</span> <strong>Location:</strong> ${request.location}</div>
+                    <div class="detail-item"> <span>🕐</span> <strong>Time:</strong> ${request.time}</div>
+                </div>
+                <div class="action-buttons">
+                    <button class="btn btn-accept">✓ Accept</button>
+                    <button class="btn btn-assign">👷 Assign</button>
+                    <button class="btn btn-view">👁️ View Details</button>
+                    <button class="btn btn-reject">✗ Reject</button>
+                </div>
+            `;
+            return card;
+        }
+
+      
+
+        function resetForm() {
+            // If existing shopDetails, re-populate. Otherwise clear form
+            if (shopDetails) {
+                populateShopForm(shopDetails);
+            } else {
+                document.getElementById('shopForm').reset();
+                // reset multi-select manually
+                const select = document.getElementById('shopServices');
+                for (let i = 0; i < select.options.length; i++) select.options[i].selected = false;
+            }
+        }
+
+        function logout() { auth.signOut().then(() => { window.location.href = 'index.html'; }); }
+
+        function toggleSidebar() { const sidebar = document.getElementById('sidebar'); const hamburger = document.querySelector('.hamburger'); sidebar.classList.toggle('active'); hamburger.classList.toggle('active'); }
+
+        // showSection now accepts the clicked element to manage active state safely
+        function showSection(sectionId, clickedLink) {
+            const sections = document.querySelectorAll('.content-section');
+            sections.forEach(s => s.classList.remove('active'));
+            const target = document.getElementById(sectionId);
+            if (target) target.classList.add('active');
+
+            // Update sidebar active state
+            const menuLinks = document.querySelectorAll('.sidebar-menu a');
+            menuLinks.forEach(link => link.classList.remove('active'));
+            if (clickedLink) clickedLink.classList.add('active');
+
+            if (window.innerWidth <= 768) toggleSidebar();
+            window.scrollTo({ top:0, behavior:'smooth' });
+        }
+
+        function setupEventListeners() {
+            document.getElementById('fileInput').addEventListener('change', function(e) {
+                const files = e.target.files; const previewContainer = document.getElementById('imagePreview'); previewContainer.innerHTML = '';
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i]; const reader = new FileReader();
+                    reader.onload = function(e) {
+                        const previewDiv = document.createElement('div'); previewDiv.className = 'image-preview';
+                        previewDiv.innerHTML = `<img src="${e.target.result}" alt="Preview"><button class="remove-btn" onclick="this.parentElement.remove()">×</button>`;
+                        previewContainer.appendChild(previewDiv);
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            document.addEventListener('click', function(e) {
+                const sidebar = document.getElementById('sidebar'); const hamburger = document.querySelector('.hamburger');
+                if (window.innerWidth <= 768 && sidebar.classList.contains('active') && !sidebar.contains(e.target) && !hamburger.contains(e.target)) toggleSidebar();
+            });
+
+            document.getElementById('setupModal').addEventListener('click', function(e) { if (e.target === this) closeSetupModal(); });
+        }
+
+        function previewShop() {
+            alert('Preview not implemented in this build — implement by opening shop page with current form values.');
+        }
+        function loadEarnings() {
+    const uid = auth.currentUser.uid;
+    const ref = database.ref('earnings/' + uid);
+
+    ref.on('value', snap => {
+        if (!snap.exists()) {
+            document.getElementById('todayEarnings').textContent = "₹0";
+            return;
+        }
+
+        let total = 0;
+        const today = new Date().toISOString().split('T')[0];
+
+        Object.values(snap.val()).forEach(e => {
+            if (e.date === today) total += Number(e.amount || 0);
+        });
+
+        document.getElementById('todayEarnings').textContent = "₹" + total;
+    });
+}
+function loadRatings() {
+    const uid = auth.currentUser.uid;
+    const ref = database.ref('reviews/' + uid);
+
+    ref.on('value', snap => {
+        if (!snap.exists()) {
+            document.getElementById('avgRating').textContent = "0.0";
+            return;
+        }
+
+        let data = Object.values(snap.val());
+        let total = data.reduce((sum, r) => sum + (Number(r.rating) || 0), 0);
+        let avg = (total / data.length).toFixed(1);
+
+        document.getElementById('avgRating').textContent = avg;
+    });
+}
+
+
+    </script>
+</body>
+</html>

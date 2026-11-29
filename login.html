@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OnRoadAssist - Emergency Vehicle Assistance</title>
+    <link rel="stylesheet" href="./style/login.css">
+    <style>
+        /* Additional inline styles for validation messages - does not change existing logic */
+        .error-message {
+            color: #dc3545;
+            font-size: 0.75rem;
+            margin-top: 4px;
+            display: block;
+        }
+        .form-group {
+            position: relative;
+        }
+        input.error, select.error {
+            border-color: #dc3545 !important;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav>
+        <div class="logo">OnRoadAssist</div>
+        <ul class="nav-links">
+            <li><a href="index.html">Home</a></li>
+            <!-- <li><a href="#services">Services</a></li> -->
+            <li><a href="how_it_work.html">How It Works</a></li>
+            <!-- <li><a href="#testimonials">Reviews</a></li> -->
+            <li><a href="index.html#contact">Contact</a></li>
+        </ul>
+        <div class="auth-buttons">
+            <button class="btn-login">Login</button>
+            <button class="btn-signup">Sign Up</button>
+        </div>
+        <div class="hamburger">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+    </nav>
+
+    <!-- Login Panel -->
+    <div class="login-panel">
+        <div class="login-container">
+            <div class="login-image">
+                <div class="image-content">
+                    <h1>Experience The Best</h1>
+                    <h2>Car Services In</h2>
+                    <p>Get instant quotes for your car service</p>
+                    
+                    <!-- Customer Content (Default) -->
+                    <div class="role-content" id="customerContent">
+                        <div class="role-features">
+                            <div class="role-feature"><span>🚗</span> Quick roadside assistance</div>
+                            <div class="role-feature"><span>📍</span> Real-time service tracking</div>
+                            <div class="role-feature"><span>💰</span> Transparent pricing</div>
+                            <div class="role-feature"><span>⭐</span> 4.8/5 based on 160,000+ reviews</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Mechanic Content -->
+                    <div class="role-content" id="mechanicContent" style="display: none;">
+                        <div class="role-features">
+                            <div class="role-feature"><span>🔧</span> Access service requests</div>
+                            <div class="role-feature"><span>💼</span> Manage your jobs efficiently</div>
+                            <div class="role-feature"><span>💰</span> Earn competitive rates</div>
+                            <div class="role-feature"><span>⭐</span> Build your reputation</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Admin Content -->
+                    <div class="role-content" id="adminContent" style="display: none;">
+                        <div class="role-features">
+                            <div class="role-feature"><span>👨‍💼</span> Manage users & services</div>
+                            <div class="role-feature"><span>📊</span> Monitor platform performance</div>
+                            <div class="role-feature"><span>⚙️</span> Configure system settings</div>
+                            <div class="role-feature"><span>📈</span> View analytics & reports</div>
+                        </div>
+                    </div>
+                    
+                    <div class="stats">
+                        <div class="stat-item">
+                            <div class="stat-value">2.1/5</div>
+                            <div class="stat-label">Rating</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value">100+</div>
+                            <div class="stat-label">Reviews</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value">24/7</div>
+                            <div class="stat-label">Support</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="login-form-container">
+                <div class="auth-toggle">
+                    <button class="auth-tab active" data-auth="login">Login</button>
+                    <button class="auth-tab" data-auth="signup">Sign Up</button>
+                </div>
+                
+                <div class="role-selector">
+                    <button class="role-btn active" data-role="customer">Customer</button>
+                    <button class="role-btn" data-role="mechanic">Mechanic</button>
+                    <button class="role-btn" data-role="admin">Admin</button>
+                </div>
+                
+                <h2 class="form-title" id="formTitle">Login to Your Account</h2>
+                
+                <!-- Customer Login Form (Default) -->
+                <form class="login-form" id="customerLoginForm">
+                    <div class="form-group">
+                        <label for="customerLoginEmail">Email Address</label>
+                        <input type="email" id="customerLoginEmail" placeholder="Enter your email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="customerLoginPassword">Password</label>
+                        <input type="password" id="customerLoginPassword" placeholder="Enter your password" required>
+                    </div>
+                    <div class="form-group" style="flex-direction: row; justify-content: space-between; align-items: center;">
+                        <div>
+                            <input type="checkbox" id="rememberMe">
+                            <label for="rememberMe" style="margin-bottom: 0;">Remember me</label>
+                        </div>
+                        <a href="#" style="font-size: 0.9rem;">Forgot Password?</a>
+                    </div>
+                    <button type="submit" class="btn-login-form">Login as Customer</button>
+                </form>
+                
+                <!-- Customer Signup Form -->
+                <form class="login-form" id="customerSignupForm" style="display: none;">
+                    <div class="form-group">
+                        <label for="customerName">Full Name</label>
+                        <input type="text" id="customerName" placeholder="Enter your full name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="customerEmail">Email Address</label>
+                        <input type="email" id="customerEmail" placeholder="Enter your email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="customerPhone">Mobile Number</label>
+                        <input type="tel" id="customerPhone" placeholder="Enter your mobile number" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="customerCar">Select Your Car</label>
+                        <select id="customerCar" required>
+                            <option value="">Choose your car model</option>
+                            <option value="hatchback">Hatchback</option>
+                            <option value="sedan">Sedan</option>
+                            <option value="suv">SUV</option>
+                            <option value="luxury">Luxury</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="customerLocation">Location</label>
+                        <input type="text" id="customerLocation" placeholder="Enter your location" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="customerPassword">Password</label>
+                        <input type="password" id="customerPassword" placeholder="Create a password" required>
+                    </div>
+                    <button type="submit" class="btn-login-form">Register as Customer</button>
+                </form>
+                
+                <!-- Mechanic Login Form -->
+                <form class="login-form" id="mechanicLoginForm" style="display: none;">
+                    <div class="form-group">
+                        <label for="mechanicLoginEmail">Email Address</label>
+                        <input type="email" id="mechanicLoginEmail" placeholder="Enter your email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="mechanicLoginPassword">Password</label>
+                        <input type="password" id="mechanicLoginPassword" placeholder="Enter your password" required>
+                    </div>
+                    <div class="form-group" style="flex-direction: row; justify-content: space-between; align-items: center;">
+                        <div>
+                            <input type="checkbox" id="rememberMeMechanic">
+                            <label for="rememberMeMechanic" style="margin-bottom: 0;">Remember me</label>
+                        </div>
+                        <a href="#" style="font-size: 0.9rem;">Forgot Password?</a>
+                    </div>
+                    <button type="submit" class="btn-login-form">Login as Mechanic</button>
+                </form>
+                
+                <!-- Mechanic Signup Form -->
+                <form class="login-form" id="mechanicSignupForm" style="display: none;">
+                    <div class="form-group">
+                        <label for="mechanicName">Full Name</label>
+                        <input type="text" id="mechanicName" placeholder="Enter your full name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="mechanicEmail">Email Address</label>
+                        <input type="email" id="mechanicEmail" placeholder="Enter your email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="mechanicPhone">Mobile Number</label>
+                        <input type="tel" id="mechanicPhone" placeholder="Enter your mobile number" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="mechanicSpecialty">Specialty</label>
+                        <select id="mechanicSpecialty" required>
+                            <option value="">Select your specialty</option>
+                            <option value="general">General Mechanic</option>
+                            <option value="engine">Engine Specialist</option>
+                            <option value="electrical">Electrical Systems</option>
+                            <option value="tires">Tire Services</option>
+                            <option value="towing">Towing Services</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="mechanicExperience">Years of Experience</label>
+                        <input type="number" id="mechanicExperience" placeholder="Years of experience" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="mechanicPassword">Password</label>
+                        <input type="password" id="mechanicPassword" placeholder="Create a password" required>
+                    </div>
+                    <button type="submit" class="btn-login-form">Register as Mechanic</button>
+                </form>
+                
+                <!-- Admin Login Form -->
+                <form class="login-form" id="adminLoginForm" style="display: none;">
+                    <div class="form-group">
+                        <label for="adminLoginEmail">Email Address</label>
+                        <input type="email" id="adminLoginEmail" placeholder="Enter your email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="adminLoginPassword">Password</label>
+                        <input type="password" id="adminLoginPassword" placeholder="Enter your password" required>
+                    </div>
+                    <div class="form-group" style="flex-direction: row; justify-content: space-between; align-items: center;">
+                        <div>
+                            <input type="checkbox" id="rememberMeAdmin">
+                            <label for="rememberMeAdmin" style="margin-bottom: 0;">Remember me</label>
+                        </div>
+                        <a href="#" style="font-size: 0.9rem;">Forgot Password?</a>
+                    </div>
+                    <button type="submit" class="btn-login-form">Login as Admin</button>
+                </form>
+                
+                <!-- Admin Signup Form -->
+                <form class="login-form" id="adminSignupForm" style="display: none;">
+                    <div class="form-group">
+                        <label for="adminName">Full Name</label>
+                        <input type="text" id="adminName" placeholder="Enter your full name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="adminEmail">Email Address</label>
+                        <input type="email" id="adminEmail" placeholder="Enter your email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="adminPhone">Mobile Number</label>
+                        <input type="tel" id="adminPhone" placeholder="Enter your mobile number" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="adminDepartment">Department</label>
+                        <select id="adminDepartment" required>
+                            <option value="">Select department</option>
+                            <option value="operations">Operations</option>
+                            <option value="customer_service">Customer Service</option>
+                            <option value="technician_management">Technician Management</option>
+                            <option value="finance">Finance</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="adminAccessLevel">Access Level</label>
+                        <select id="adminAccessLevel" required>
+                            <option value="">Select access level</option>
+                            <option value="manager">Manager</option>
+                            <option value="supervisor">Supervisor</option>
+                            <option value="admin">Administrator</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="adminPassword">Password</label>
+                        <input type="password" id="adminPassword" placeholder="Create a password" required>
+                    </div>
+                    <button type="submit" class="btn-login-form">Register as Admin</button>
+                </form>
+                
+                <div class="form-footer" id="formFooter">
+                    Don't have an account? <a href="#" id="toggleAuthLink">Sign Up</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        // Import the functions you need from the SDKs you need
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-analytics.js";
+        import { 
+            getAuth, 
+            createUserWithEmailAndPassword, 
+            signInWithEmailAndPassword,
+            updateProfile
+        } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { 
+            getDatabase, 
+            ref, 
+            set, 
+            get, 
+            child 
+        } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCPs_NSfQvk7AkHXBqHlHxLN2L8tMQCmnM",
+            authDomain: "onroadassest.firebaseapp.com",
+            databaseURL: "https://onroadassest-default-rtdb.firebaseio.com",
+            projectId: "onroadassest",
+            storageBucket: "onroadassest.firebasestorage.app",
+            messagingSenderId: "894270726321",
+            appId: "1:894270726321:web:39ed2c38dd69449f6d0290",
+            measurementId: "G-GV418TMBC0"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const analytics = getAnalytics(app);
+        const auth = getAuth(app);
+        const database = getDatabase(app);
+
+        // Helper validation functions
+        function validateEmail(email) {
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            return emailRegex.test(email);
+        }
+
+        function validatePassword(password) {
+            return password && password.length >= 6;
+        }
+
+        function validateMobile(mobile) {
+            const mobileRegex = /^\d{10}$/;
+            return mobileRegex.test(mobile);
+        }
+
+        function validateName(name) {
+            return name && name.trim().length > 0;
+        }
+
+        function clearPreviousErrors(form) {
+            const errorMessages = form.querySelectorAll('.error-message');
+            errorMessages.forEach(msg => msg.remove());
+            const inputs = form.querySelectorAll('input, select');
+            inputs.forEach(input => input.classList.remove('error'));
+        }
+
+        function showFieldError(input, message) {
+            const formGroup = input.closest('.form-group');
+            if (!formGroup) return;
+            const existingError = formGroup.querySelector('.error-message');
+            if (existingError) existingError.remove();
+            const errorSpan = document.createElement('span');
+            errorSpan.className = 'error-message';
+            errorSpan.textContent = message;
+            formGroup.appendChild(errorSpan);
+            input.classList.add('error');
+        }
+
+        function validateLoginForm(form, role) {
+            clearPreviousErrors(form);
+            let isValid = true;
+            const emailInput = form.querySelector('input[type="email"]');
+            const passwordInput = form.querySelector('input[type="password"]');
+            
+            if (emailInput && !validateEmail(emailInput.value)) {
+                showFieldError(emailInput, 'Please enter a valid email address (e.g., name@example.com)');
+                isValid = false;
+            }
+            
+            if (passwordInput && !validatePassword(passwordInput.value)) {
+                showFieldError(passwordInput, 'Password must be at least 6 characters long');
+                isValid = false;
+            }
+            
+            return isValid;
+        }
+
+        function validateSignupForm(form, role) {
+            clearPreviousErrors(form);
+            let isValid = true;
+            
+            // Name validation
+            const nameInput = form.querySelector('input[type="text"]');
+            if (nameInput && !validateName(nameInput.value)) {
+                showFieldError(nameInput, 'Full name is required');
+                isValid = false;
+            }
+            
+            // Email validation
+            const emailInput = form.querySelector('input[type="email"]');
+            if (emailInput && !validateEmail(emailInput.value)) {
+                showFieldError(emailInput, 'Please enter a valid email address (e.g., name@example.com)');
+                isValid = false;
+            }
+            
+            // Password validation
+            let passwordInput;
+            if (role === 'customer') passwordInput = document.getElementById('customerPassword');
+            else if (role === 'mechanic') passwordInput = document.getElementById('mechanicPassword');
+            else passwordInput = document.getElementById('adminPassword');
+            
+            if (passwordInput && !validatePassword(passwordInput.value)) {
+                showFieldError(passwordInput, 'Password must be at least 6 characters long');
+                isValid = false;
+            }
+            
+            // Mobile number validation
+            let phoneInput;
+            if (role === 'customer') phoneInput = document.getElementById('customerPhone');
+            else if (role === 'mechanic') phoneInput = document.getElementById('mechanicPhone');
+            else phoneInput = document.getElementById('adminPhone');
+            
+            if (phoneInput && !validateMobile(phoneInput.value)) {
+                showFieldError(phoneInput, 'Mobile number must be exactly 10 digits');
+                isValid = false;
+            }
+            
+            // Customer specific validations
+            if (role === 'customer') {
+                const carSelect = document.getElementById('customerCar');
+                if (carSelect && !carSelect.value) {
+                    showFieldError(carSelect, 'Please select your car model');
+                    isValid = false;
+                }
+                const locationInput = document.getElementById('customerLocation');
+                if (locationInput && !validateName(locationInput.value)) {
+                    showFieldError(locationInput, 'Location is required');
+                    isValid = false;
+                }
+            }
+            
+            // Mechanic specific validations
+            if (role === 'mechanic') {
+                const specialtySelect = document.getElementById('mechanicSpecialty');
+                if (specialtySelect && !specialtySelect.value) {
+                    showFieldError(specialtySelect, 'Please select your specialty');
+                    isValid = false;
+                }
+                const experienceInput = document.getElementById('mechanicExperience');
+                if (experienceInput && (!experienceInput.value || parseInt(experienceInput.value) < 0)) {
+                    showFieldError(experienceInput, 'Please enter valid years of experience');
+                    isValid = false;
+                }
+            }
+            
+            // Admin specific validations
+            if (role === 'admin') {
+                const deptSelect = document.getElementById('adminDepartment');
+                if (deptSelect && !deptSelect.value) {
+                    showFieldError(deptSelect, 'Please select department');
+                    isValid = false;
+                }
+                const accessSelect = document.getElementById('adminAccessLevel');
+                if (accessSelect && !accessSelect.value) {
+                    showFieldError(accessSelect, 'Please select access level');
+                    isValid = false;
+                }
+            }
+            
+            return isValid;
+        }
+
+        // Role selection functionality
+        const roleButtons = document.querySelectorAll('.role-btn');
+        const roleContents = document.querySelectorAll('.role-content');
+        
+        roleButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                // Remove active class from all buttons
+                roleButtons.forEach(btn => btn.classList.remove('active'));
+                
+                // Add active class to clicked button
+                button.classList.add('active');
+                
+                const role = button.getAttribute('data-role');
+                
+                // Hide all role contents
+                roleContents.forEach(content => content.style.display = 'none');
+                
+                // Show selected role content
+                document.getElementById(`${role}Content`).style.display = 'block';
+                
+                // Update forms based on auth type
+                updateForms();
+            });
+        });
+        
+        // Auth toggle functionality
+        const authTabs = document.querySelectorAll('.auth-tab');
+        const formTitle = document.getElementById('formTitle');
+        const formFooter = document.getElementById('formFooter');
+        const toggleAuthLink = document.getElementById('toggleAuthLink');
+        
+        authTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                // Remove active class from all tabs
+                authTabs.forEach(t => t.classList.remove('active'));
+                
+                // Add active class to clicked tab
+                tab.classList.add('active');
+                
+                // Update forms based on auth type
+                updateForms();
+            });
+        });
+        
+        // Toggle between login and signup
+        toggleAuthLink.addEventListener('click', (e) => {
+            e.preventDefault();
+            const currentAuth = document.querySelector('.auth-tab.active').getAttribute('data-auth');
+            const newAuth = currentAuth === 'login' ? 'signup' : 'login';
+            
+            // Update active tab
+            authTabs.forEach(tab => {
+                tab.classList.toggle('active', tab.getAttribute('data-auth') === newAuth);
+            });
+            
+            // Update forms
+            updateForms();
+        });
+        
+        // Function to update forms based on role and auth type
+        function updateForms() {
+            const role = document.querySelector('.role-btn.active').getAttribute('data-role');
+            const auth = document.querySelector('.auth-tab.active').getAttribute('data-auth');
+            
+            // Hide all forms
+            document.querySelectorAll('.login-form').forEach(form => {
+                form.style.display = 'none';
+            });
+            
+            // Show the appropriate form
+            document.getElementById(`${role}${auth.charAt(0).toUpperCase() + auth.slice(1)}Form`).style.display = 'flex';
+            
+            // Update form title and footer
+            if (auth === 'login') {
+                formTitle.textContent = `Login to Your ${role.charAt(0).toUpperCase() + role.slice(1)} Account`;
+                formFooter.innerHTML = `Don't have an account? <a href="#" id="toggleAuthLink">Sign Up</a>`;
+            } else {
+                formTitle.textContent = `Create ${role.charAt(0).toUpperCase() + role.slice(1)} Account`;
+                formFooter.innerHTML = `Already have an account? <a href="#" id="toggleAuthLink">Sign In</a>`;
+            }
+            
+            // Re-attach event listener to the new toggle link
+            document.getElementById('toggleAuthLink').addEventListener('click', (e) => {
+                e.preventDefault();
+                const currentAuth = document.querySelector('.auth-tab.active').getAttribute('data-auth');
+                const newAuth = currentAuth === 'login' ? 'signup' : 'login';
+                
+                // Update active tab
+                authTabs.forEach(tab => {
+                    tab.classList.toggle('active', tab.getAttribute('data-auth') === newAuth);
+                });
+                
+                // Update forms
+                updateForms();
+            });
+        }
+        
+        // Form submission handlers with validation
+        document.querySelectorAll('.login-form').forEach(form => {
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const role = form.id.replace(/LoginForm|SignupForm/, '');
+                const authType = form.id.includes('Login') ? 'login' : 'signup';
+                
+                let isValid = false;
+                if (authType === 'login') {
+                    isValid = validateLoginForm(form, role);
+                } else {
+                    isValid = validateSignupForm(form, role);
+                }
+                
+                if (isValid) {
+                    if (authType === 'signup') {
+                        handleSignup(form, role);
+                    } else {
+                        handleLogin(form, role);
+                    }
+                }
+            });
+        });
+        
+        // Handle user signup
+        function handleSignup(form, role) {
+            let email, password, name;
+            if (role === 'customer') {
+                email = document.getElementById('customerEmail').value;
+                password = document.getElementById('customerPassword').value;
+                name = document.getElementById('customerName').value;
+            } else if (role === 'mechanic') {
+                email = document.getElementById('mechanicEmail').value;
+                password = document.getElementById('mechanicPassword').value;
+                name = document.getElementById('mechanicName').value;
+            } else {
+                email = document.getElementById('adminEmail').value;
+                password = document.getElementById('adminPassword').value;
+                name = document.getElementById('adminName').value;
+            }
+            
+            createUserWithEmailAndPassword(auth, email, password)
+                .then((userCredential) => {
+                    // Signed up successfully
+                    const user = userCredential.user;
+                    
+                    // Update user profile with name
+                    updateProfile(user, {
+                        displayName: name
+                    }).then(() => {
+                        // Save additional user data to database
+                        saveUserData(user.uid, role, form);
+                        
+                        alert(`${role.charAt(0).toUpperCase() + role.slice(1)} account created successfully!`);
+                        console.log("User registered:", user);
+                        
+                        // Redirect to appropriate page after signup
+                        redirectUser(role);
+                    }).catch((error) => {
+                        console.error("Error updating profile:", error);
+                    });
+                })
+                .catch((error) => {
+                    const errorCode = error.code;
+                    const errorMessage = error.message;
+                    alert(`Error: ${errorMessage}`);
+                    console.error("Signup error:", errorCode, errorMessage);
+                });
+        }
+        
+        // Handle user login
+        function handleLogin(form, role) {
+            let email, password;
+            if (role === 'customer') {
+                email = document.getElementById('customerLoginEmail').value;
+                password = document.getElementById('customerLoginPassword').value;
+            } else if (role === 'mechanic') {
+                email = document.getElementById('mechanicLoginEmail').value;
+                password = document.getElementById('mechanicLoginPassword').value;
+            } else {
+                email = document.getElementById('adminLoginEmail').value;
+                password = document.getElementById('adminLoginPassword').value;
+            }
+            
+            signInWithEmailAndPassword(auth, email, password)
+                .then((userCredential) => {
+                    // Signed in successfully
+                    const user = userCredential.user;
+                    
+                    // Verify user role
+                    verifyUserRole(user.uid, role).then(isValidRole => {
+                        if (isValidRole) {
+                            alert(`${role.charAt(0).toUpperCase() + role.slice(1)} login successful!`);
+                            console.log("User logged in:", user);
+                            
+                            // Redirect to appropriate page after login
+                            redirectUser(role);
+                        } else {
+                            alert(`Error: This account is not registered as a ${role}`);
+                            auth.signOut(); // Sign out the user if role doesn't match
+                        }
+                    });
+                })
+                .catch((error) => {
+                    const errorCode = error.code;
+                    const errorMessage = error.message;
+                    alert(`Error: ${errorMessage}`);
+                    console.error("Login error:", errorCode, errorMessage);
+                });
+        }
+        
+        // Redirect user based on role
+        function redirectUser(role) {
+            // Add a small delay to ensure the user sees the success message
+            setTimeout(() => {
+                switch(role) {
+                    case 'customer':
+                        window.location.href = 'index.html';
+                        break;
+                    case 'mechanic':
+                        window.location.href = 'mechanic_panel.html';
+                        break;
+                    case 'admin':
+                        window.location.href = 'admin_panel.html';
+                        break;
+                    default:
+                        window.location.href = 'index.html';
+                }
+            }, 1000); // 1 second delay
+        }
+        
+        // Save user data to Firebase Realtime Database
+        function saveUserData(userId, role, form) {
+            const userData = {
+                role: role,
+                name: form.querySelector('input[type="text"]').value,
+                email: form.querySelector('input[type="email"]').value,
+                createdAt: new Date().toISOString()
+            };
+            
+            // Add role-specific data
+            if (role === 'customer') {
+                userData.phone = form.querySelector('#customerPhone').value;
+                userData.carType = form.querySelector('#customerCar').value;
+                userData.location = form.querySelector('#customerLocation').value;
+            } else if (role === 'mechanic') {
+                userData.phone = form.querySelector('#mechanicPhone').value;
+                userData.specialty = form.querySelector('#mechanicSpecialty').value;
+                userData.experience = form.querySelector('#mechanicExperience').value;
+            } else if (role === 'admin') {
+                userData.phone = form.querySelector('#adminPhone').value;
+                userData.department = form.querySelector('#adminDepartment').value;
+                userData.accessLevel = form.querySelector('#adminAccessLevel').value;
+            }
+            
+            // Save to database
+            set(ref(database, 'users/' + userId), userData)
+                .then(() => {
+                    console.log("User data saved successfully");
+                })
+                .catch((error) => {
+                    console.error("Error saving user data:", error);
+                });
+        }
+        
+        // Verify user role from database
+        function verifyUserRole(userId, expectedRole) {
+            return get(child(ref(database), `users/${userId}/role`))
+                .then((snapshot) => {
+                    if (snapshot.exists()) {
+                        const userRole = snapshot.val();
+                        return userRole === expectedRole;
+                    } else {
+                        return false;
+                    }
+                })
+                .catch((error) => {
+                    console.error("Error verifying user role:", error);
+                    return false;
+                });
+        }
+        
+        // Mobile menu toggle
+        const hamburger = document.querySelector('.hamburger');
+        const navLinks = document.querySelector('.nav-links');
+        
+        hamburger.addEventListener('click', () => {
+            hamburger.classList.toggle('active');
+            navLinks.classList.toggle('active');
+        });
+        
+        // Close mobile menu when clicking on a link
+        document.querySelectorAll('.nav-links a').forEach(link => {
+            link.addEventListener('click', () => {
+                hamburger.classList.remove('active');
+                navLinks.classList.remove('active');
+            });
+        });
+        
+        // Close mobile menu when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!navLinks.contains(e.target) && !hamburger.contains(e.target)) {
+                hamburger.classList.remove('active');
+                navLinks.classList.remove('active');
+            }
+        });
+    </script>
+</body>
+</html>

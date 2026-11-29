@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<!-- ng-app is like starting the engine of a car -->
+<!-- "restaurantApp" is your car's name -->
+<html ng-app="restaurantApp">
+<head>
+    <title>Restaurant Bill Calculator</title>
+    <style>
+        body { font-family: Arial; padding: 20px; }
+        .bill { background: #f9f9f9; padding: 20px; margin: 20px 0; }
+        .item { margin: 10px 0; }
+        .total { font-size: 20px; color: green; font-weight: bold; }
+        .error { color: red; }
+    </style>
+</head>
+
+<!-- ng-controller is like having a manager for this section -->
+<body ng-controller="BillController">
+    
+    <h1>🍽️ Restaurant Bill Calculator</h1>
+    
+    <!-- This is our FORM - where customers enter their order -->
+    <!-- name="orderForm" gives it an ID for validation -->
+    <!-- ng-submit calls calculateTotal() when form is submitted -->
+    <form name="orderForm" ng-submit="calculateTotal()">
+        
+        <!-- FOOD ITEM 1 -->
+        <div class="item">
+            <label>Pizza Quantity:</label>
+            <!-- ng-model connects input to $scope.pizzaQty -->
+            <input type="number" 
+                   ng-model="pizzaQty" 
+                   min="0" 
+                   max="10"
+                   required>
+            
+            <!-- ng-show shows error only when conditions are met -->
+            <!-- orderForm.pizzaQty.$error.min means value is below 0 -->
+            <span class="error" ng-show="orderForm.pizzaQty.$error.min">
+                ❌ Cannot be negative!
+            </span>
+            <!-- $touched means user focused and left the field -->
+            <span class="error" ng-show="orderForm.pizzaQty.$touched && orderForm.pizzaQty.$invalid">
+                ❌ Please enter valid quantity (0-10)
+            </span>
+        </div>
+        
+        <!-- FOOD ITEM 2 -->
+        <div class="item">
+            <label>Burger Quantity:</label>
+            <input type="number" 
+                   ng-model="burgerQty" 
+                   min="0" 
+                   max="10"
+                   required>
+        </div>
+        
+        <!-- DRINKS - Radio Buttons -->
+        <div class="item">
+            <label>Drink Size:</label><br>
+            <input type="radio" ng-model="drinkSize" value="small" required> Small ($1)
+            <input type="radio" ng-model="drinkSize" value="medium" required> Medium ($2)
+            <input type="radio" ng-model="drinkSize" value="large" required> Large ($3)
+            
+            <span class="error" ng-show="orderForm.drinkSize.$touched && !drinkSize">
+                ❌ Please select drink size
+            </span>
+        </div>
+        
+        <!-- TIP - Select Dropdown -->
+        <div class="item">
+            <label>Tip Percentage:</label>
+            <select ng-model="tipPercent" required>
+                <option value="">Select Tip</option>
+                <option value="0">No Tip (0%)</option>
+                <option value="10">Good Service (10%)</option>
+                <option value="15">Great Service (15%)</option>
+                <option value="20">Excellent Service (20%)</option>
+            </select>
+        </div>
+        
+        <!-- Submit Button -->
+        <!-- ng-disabled disables button when form is invalid -->
+        <button type="submit" 
+                ng-disabled="orderForm.$invalid">
+            Calculate Total Bill
+        </button>
+        
+        <!-- Reset Button -->
+        <button type="button" ng-click="resetForm()">
+            Clear Order
+        </button>
+    </form>
+    
+    <!-- BILL DISPLAY SECTION -->
+    <!-- This section shows only when bill is calculated -->
+    <div class="bill" ng-show="totalBill > 0">
+        <h2>📋 Your Bill</h2>
+        <p>Pizza (x{{pizzaQty}}): ${{pizzaQty * 8}}</p>
+        <p>Burger (x{{burgerQty}}): ${{burgerQty * 5}}</p>
+        <p>Drink ({{drinkSize}}): ${{drinkPrice}}</p>
+        <p>Tip ({{tipPercent}}%): ${{tipAmount}}</p>
+        <hr>
+        <p class="total">Total Amount: ${{totalBill}}</p>
+    </div>
+
+    <!-- Include AngularJS Library - THIS MAKES EVERYTHING WORK -->
+    <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.6.9/angular.min.js"></script>
+    
+    <!-- Our JavaScript Code -->
+    <script>
+        // ==================== STEP 1: CREATE APP ====================
+        // This is like opening a new restaurant
+        // 'restaurantApp' is your restaurant's name
+        // [] means no special tools needed (empty toolbox)
+        angular.module('restaurantApp', [])
+        
+        // ==================== STEP 2: CREATE CONTROLLER ====================
+        // Controller is like your restaurant manager
+        // 'BillController' is manager's name
+        // $scope is manager's notebook where he writes everything
+        .controller('BillController', ['$scope', function($scope) {
+            
+            // ===== INITIALIZE DATA =====
+            // This is like setting up empty order sheets
+            $scope.pizzaQty = 0;    // How many pizzas?
+            $scope.burgerQty = 0;   // How many burgers?
+            $scope.drinkSize = '';  // Which drink size?
+            $scope.tipPercent = ''; // Tip percentage?
+            
+            // Prices (like menu card prices)
+            $scope.pizzaPrice = 8;   // $8 per pizza
+            $scope.burgerPrice = 5;  // $5 per burger
+            $scope.drinkPrice = 0;   // Will calculate based on size
+            $scope.tipAmount = 0;    // Will calculate
+            $scope.totalBill = 0;    // Total amount
+            
+            // ===== WATCH DRINK SIZE CHANGES =====
+            // Like having an assistant who watches drink selection
+            // and automatically updates price
+            $scope.$watch('drinkSize', function(newSize) {
+                if(newSize === 'small') $scope.drinkPrice = 1;
+                else if(newSize === 'medium') $scope.drinkPrice = 2;
+                else if(newSize === 'large') $scope.drinkPrice = 3;
+                else $scope.drinkPrice = 0;
+            });
+            
+            // ===== CALCULATE TOTAL FUNCTION =====
+            // When customer clicks "Calculate Bill"
+            $scope.calculateTotal = function() {
+                // 1. Calculate food total
+                var foodTotal = ($scope.pizzaQty * $scope.pizzaPrice) + 
+                               ($scope.burgerQty * $scope.burgerPrice);
+                
+                // 2. Add drink price
+                var subtotal = foodTotal + $scope.drinkPrice;
+                
+                // 3. Calculate tip
+                $scope.tipAmount = (subtotal * $scope.tipPercent) / 100;
+                
+                // 4. Calculate final total
+                $scope.totalBill = subtotal + $scope.tipAmount;
+                
+                console.log("Bill calculated: $" + $scope.totalBill);
+            };
+            
+            // ===== RESET FORM FUNCTION =====
+            // When customer clicks "Clear Order"
+            $scope.resetForm = function() {
+                // Reset all values to initial state
+                $scope.pizzaQty = 0;
+                $scope.burgerQty = 0;
+                $scope.drinkSize = '';
+                $scope.tipPercent = '';
+                $scope.totalBill = 0;
+                $scope.drinkPrice = 0;
+                $scope.tipAmount = 0;
+                
+                // Also reset form validation state
+                // $setPristine = makes form look untouched
+                // $setUntouched = resets all fields
+                if($scope.orderForm) {
+                    $scope.orderForm.$setPristine();
+                    $scope.orderForm.$setUntouched();
+                }
+                
+                console.log("Form reset successfully");
+            };
+        }]);
+    </script>
+</body>
+</html>

@@ -1,0 +1,2523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OnRoadAssist - Admin Dashboard</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    
+    <!-- Leaflet for Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            overflow-x: hidden;
+            background: #f8f9fa;
+        }
+
+        /* Navigation Bar */
+        nav {
+            background: linear-gradient(135deg, #0066ff 0%, #004acc 100%);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(0, 102, 255, 0.2);
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logo i {
+            font-size: 2rem;
+        }
+
+        .admin-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .admin-avatar {
+            width: 40px;
+            height: 40px;
+            background: #ffd700;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #0066ff;
+        }
+
+        .admin-name {
+            color: white;
+            font-weight: 600;
+        }
+
+        .btn-logout {
+            padding: 0.6rem 1.2rem;
+            border: 2px solid white;
+            border-radius: 25px;
+            background: transparent;
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-logout:hover {
+            background: white;
+            color: #0066ff;
+        }
+
+        .hamburger {
+            display: none;
+            flex-direction: column;
+            cursor: pointer;
+            gap: 4px;
+        }
+
+        .hamburger span {
+            width: 25px;
+            height: 3px;
+            background: white;
+            border-radius: 2px;
+            transition: all 0.3s ease;
+        }
+
+        /* Dashboard Layout */
+        .dashboard-container {
+            display: flex;
+            min-height: calc(100vh - 70px);
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 260px;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+            padding: 2rem 0;
+            position: sticky;
+            top: 70px;
+            height: calc(100vh - 70px);
+            overflow-y: auto;
+            transition: all 0.3s ease;
+        }
+
+        .sidebar-menu {
+            list-style: none;
+        }
+
+        .sidebar-menu li {
+            margin-bottom: 0.5rem;
+        }
+
+        .sidebar-menu a {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem 2rem;
+            color: #666;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .sidebar-menu a:hover,
+        .sidebar-menu a.active {
+            background: linear-gradient(135deg, #0066ff 0%, #004acc 100%);
+            color: white;
+            border-left: 4px solid #ffd700;
+        }
+
+        .sidebar-menu .icon {
+            font-size: 1.3rem;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+
+        /* KPI Cards */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .kpi-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 102, 255, 0.2);
+        }
+
+        .kpi-icon {
+            font-size: 2.5rem;
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+        }
+
+        .kpi-icon.pending { background: #fff3cd; }
+        .kpi-icon.active { background: #d1ecf1; }
+        .kpi-icon.earnings { background: #d4edda; }
+        .kpi-icon.rating { background: #f8d7da; }
+        .kpi-icon.towing { background: #e2e3e5; }
+
+        .kpi-content h3 {
+            font-size: 2rem;
+            color: #0066ff;
+            margin-bottom: 0.3rem;
+        }
+
+        .kpi-content p {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        /* Section Title */
+        .section-title {
+            font-size: 1.8rem;
+            color: #0066ff;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Service Request Cards */
+        .requests-grid {
+            display: grid;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .request-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            border-left: 4px solid #0066ff;
+            transition: all 0.3s ease;
+        }
+
+        .request-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 102, 255, 0.2);
+        }
+
+        .request-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .request-id {
+            font-weight: bold;
+            color: #0066ff;
+            font-size: 1.1rem;
+        }
+
+        .status-badge {
+            padding: 0.3rem 1rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .status-badge.pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-badge.active {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .status-badge.completed {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-badge.assigned {
+            background: #cce5ff;
+            color: #004085;
+        }
+
+        .status-badge.accepted {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-badge.rejected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .request-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .detail-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #666;
+        }
+
+        .detail-item strong {
+            color: #333;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 0.6rem 1.2rem;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .btn-accept {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-accept:hover {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+
+        .btn-assign {
+            background: #0066ff;
+            color: white;
+        }
+
+        .btn-assign:hover {
+            background: #004acc;
+            transform: translateY(-2px);
+        }
+
+        .btn-reject {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-reject:hover {
+            background: #c82333;
+            transform: translateY(-2px);
+        }
+
+        .btn-view {
+            background: #ffc107;
+            color: #333;
+        }
+
+        .btn-view:hover {
+            background: #e0a800;
+            transform: translateY(-2px);
+        }
+
+        /* Form Styles */
+        .form-container {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 0.8rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-family: inherit;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #0066ff;
+            box-shadow: 0 0 8px rgba(0, 102, 255, 0.2);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+        }
+
+        /* Map Container */
+        .map-container {
+            width: 100%;
+            height: 400px;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #e0e0e0;
+            margin-bottom: 1rem;
+            position: relative;
+        }
+
+        #shopMap {
+            width: 100%;
+            height: 100%;
+        }
+
+        .map-controls {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .map-controls button {
+            background: white;
+            border: none;
+            padding: 0.5rem;
+            border-radius: 5px;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        /* Image Upload */
+        .image-upload-area {
+            border: 2px dashed #0066ff;
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+            background: #f0f8ff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .image-upload-area:hover {
+            background: #e6f2ff;
+            border-color: #004acc;
+        }
+
+        .image-upload-area input[type="file"] {
+            display: none;
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            color: #0066ff;
+            margin-bottom: 1rem;
+        }
+
+        .image-preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .image-preview {
+            position: relative;
+            width: 100%;
+            height: 150px;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .image-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Table */
+        .data-table {
+            width: 100%;
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .data-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .data-table th {
+            background: linear-gradient(135deg, #0066ff 0%, #004acc 100%);
+            color: white;
+            padding: 1rem;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .data-table td {
+            padding: 1rem;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .data-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            top: 100px;
+            right: 20px;
+            background: white;
+            padding: 1rem 1.5rem;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            z-index: 1001;
+            transform: translateX(150%);
+            transition: transform 0.3s ease;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        .toast i {
+            font-size: 1.5rem;
+        }
+
+        .toast.success i {
+            color: #28a745;
+        }
+
+        .toast.error i {
+            color: #dc3545;
+        }
+
+        .toast.info i {
+            color: #0066ff;
+        }
+
+        /* Loading Overlay */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1002;
+        }
+
+        .loading-overlay.active {
+            display: flex;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 5px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #0066ff;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Setup Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 20px;
+            max-width: 520px;
+            text-align: center;
+        }
+
+        .modal-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+
+        .modal-btn {
+            padding: 0.8rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            flex: 1;
+        }
+
+        .modal-btn.primary {
+            background: #0066ff;
+            color: white;
+        }
+
+        .modal-btn.secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1024px) {
+            .sidebar {
+                width: 220px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .hamburger {
+                display: flex;
+            }
+
+            .admin-name {
+                display: none;
+            }
+
+            .sidebar {
+                position: fixed;
+                left: -260px;
+                top: 70px;
+                z-index: 999;
+                transition: left 0.3s ease;
+            }
+
+            .sidebar.active {
+                left: 0;
+            }
+
+            .main-content {
+                padding: 1.5rem;
+            }
+
+            .kpi-grid {
+                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            }
+
+            .request-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .action-buttons {
+                width: 100%;
+            }
+
+            .btn {
+                flex: 1;
+                min-width: 120px;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .map-container {
+                height: 300px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            nav {
+                padding: 1rem;
+            }
+
+            .logo {
+                font-size: 1.5rem;
+            }
+
+            .main-content {
+                padding: 1rem;
+            }
+
+            .kpi-card {
+                padding: 1rem;
+            }
+
+            .kpi-icon {
+                font-size: 2rem;
+                width: 50px;
+                height: 50px;
+            }
+
+            .kpi-content h3 {
+                font-size: 1.5rem;
+            }
+
+            .section-title {
+                font-size: 1.5rem;
+            }
+
+            .request-card {
+                padding: 1rem;
+            }
+
+            .form-container {
+                padding: 1.5rem;
+            }
+
+            .data-table {
+                overflow-x: auto;
+            }
+        }
+
+        .hamburger.active span:nth-child(1) {
+            transform: rotate(45deg) translate(5px, 5px);
+        }
+
+        .hamburger.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .hamburger.active span:nth-child(3) {
+            transform: rotate(-45deg) translate(7px, -6px);
+        }
+
+        /* Content Sections */
+        .content-section {
+            display: none;
+        }
+
+        .content-section.active {
+            display: block;
+        }
+
+        /* Required field indicator */
+        .required::after {
+            content: " *";
+            color: #dc3545;
+        }
+
+        /* Location Status */
+        .location-status {
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: inline-block;
+            margin-left: 1rem;
+        }
+
+        .location-status.active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .location-status.inactive {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        /* Shop Details Preview */
+        .shop-preview {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            margin-top: 2rem;
+            display: none;
+        }
+
+        .shop-preview.active {
+            display: block;
+        }
+
+        .preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .shop-images {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 1rem;
+            margin: 1rem 0;
+        }
+
+        .shop-images img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav>
+        <div class="logo">
+            <i class="fas fa-car"></i>
+            <span>OnRoadAssist Admin</span>
+        </div>
+        <div class="admin-info">
+            <div class="admin-avatar" id="adminAvatar">AM</div>
+            <span class="admin-name" id="adminName">Loading...</span>
+            <button class="btn-logout" onclick="logout()">Logout</button>
+        </div>
+        <div class="hamburger" onclick="toggleSidebar()">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <ul class="sidebar-menu">
+                <li><a href="#" class="active" onclick="showSection('dashboard', this); return false;">
+                    <i class="fas fa-tachometer-alt"></i> Dashboard
+                </a></li>
+                <li><a href="#" onclick="showSection('requests', this); return false;">
+                    <i class="fas fa-tools"></i> Service Requests
+                </a></li>
+                <li><a href="#" onclick="showSection('active-jobs', this); return false;">
+                    <i class="fas fa-car"></i> Active Jobs
+                </a></li>
+                <li><a href="#" onclick="showSection('shop-profile', this); return false;">
+                    <i class="fas fa-store"></i> Shop Profile
+                </a></li>
+                <li><a href="#" onclick="showSection('mechanics', this); return false;">
+                    <i class="fas fa-users"></i> Mechanics / Staff
+                </a></li>
+                <li><a href="#" onclick="showSection('earnings', this); return false;">
+                    <i class="fas fa-money-bill-wave"></i> Earnings & Payments
+                </a></li>
+                <li><a href="#" onclick="showSection('reviews', this); return false;">
+                    <i class="fas fa-star"></i> Reviews & Ratings
+                </a></li>
+                <li><a href="#" onclick="showSection('analytics', this); return false;">
+                    <i class="fas fa-chart-bar"></i> Reports & Analytics
+                </a></li>
+                <li><a href="#" onclick="showSection('settings', this); return false;">
+                    <i class="fas fa-cog"></i> Settings
+                </a></li>
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Dashboard Section -->
+            <div id="dashboard" class="content-section active">
+                <h1 class="section-title">
+                    <i class="fas fa-tachometer-alt"></i>
+                    Dashboard Overview
+                </h1>
+                
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-icon pending">
+                            <i class="fas fa-clock"></i>
+                        </div>
+                        <div class="kpi-content">
+                            <h3 id="pendingRequests">0</h3>
+                            <p>Pending Requests</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon active">
+                            <i class="fas fa-car"></i>
+                        </div>
+                        <div class="kpi-content">
+                            <h3 id="activeJobs">0</h3>
+                            <p>Active Jobs</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon towing">
+                            <i class="fas fa-truck-tow"></i>
+                        </div>
+                        <div class="kpi-content">
+                            <h3 id="towingRequests">0</h3>
+                            <p>Towing Services</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon earnings">
+                            <i class="fas fa-rupee-sign"></i>
+                        </div>
+                        <div class="kpi-content">
+                            <h3 id="todayEarnings">₹0</h3>
+                            <p>Today's Earnings</p>
+                        </div>
+                    </div>
+                </div>
+
+                <h2 class="section-title">
+                    <i class="fas fa-bell"></i>
+                    Recent Service Requests
+                </h2>
+                <div class="requests-grid" id="recentRequests"></div>
+
+                <div class="chart-container">
+                    <h2 class="section-title">
+                        <i class="fas fa-chart-line"></i>
+                        Earnings Overview (Last 7 Days)
+                    </h2>
+                    <div class="chart-placeholder">
+                        <canvas id="earningsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Service Requests Section -->
+            <div id="requests" class="content-section">
+                <h1 class="section-title">
+                    <i class="fas fa-tools"></i>
+                    All Service Requests
+                </h1>
+                
+                <div class="filters" style="margin-bottom: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
+                    <select id="filterStatus" onchange="filterRequests()">
+                        <option value="all">All Status</option>
+                        <option value="pending">Pending</option>
+                        <option value="accepted">Accepted</option>
+                        <option value="assigned">Assigned</option>
+                        <option value="completed">Completed</option>
+                        <option value="rejected">Rejected</option>
+                    </select>
+                    <select id="filterService" onchange="filterRequests()">
+                        <option value="all">All Services</option>
+                        <option value="towing">Towing Service</option>
+                        <option value="tyre">Tyre Replacement</option>
+                        <option value="fuel">Fuel Delivery</option>
+                        <option value="battery">Battery Jump Start</option>
+                        <option value="mechanic">Mechanical Repair</option>
+                    </select>
+                    <input type="text" id="searchRequests" placeholder="Search by customer or vehicle..." onkeyup="filterRequests()">
+                </div>
+                
+                <div class="requests-grid" id="allRequests"></div>
+            </div>
+
+            <!-- Active Jobs Section -->
+            <div id="active-jobs" class="content-section">
+                <h1 class="section-title">
+                    <i class="fas fa-car"></i>
+                    Active Jobs Tracking
+                </h1>
+                
+                <div class="map-container">
+                    <div id="activeJobsMap"></div>
+                    <div class="map-controls">
+                        <button onclick="centerMapOnJobs()" title="Center on Jobs">
+                            <i class="fas fa-crosshairs"></i>
+                        </button>
+                        <button onclick="refreshJobsMap()" title="Refresh Map">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="requests-grid" id="activeJobsList"></div>
+            </div>
+
+            <!-- Shop Profile Section -->
+            <div id="shop-profile" class="content-section">
+                <h1 class="section-title">
+                    <i class="fas fa-store"></i>
+                    Shop Profile Management
+                </h1>
+                
+                <div class="form-container">
+                    <h3 style="color:#0066ff; margin-bottom:1.5rem;" id="shopFormTitle">
+                        <i class="fas fa-edit"></i>
+                        Shop Details
+                    </h3>
+                    
+                    <form id="shopForm" onsubmit="event.preventDefault(); saveShopDetails();">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="shopName" class="required">
+                                    <i class="fas fa-store-alt"></i>
+                                    Shop Name
+                                </label>
+                                <input type="text" id="shopName" placeholder="Enter shop name" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="ownerName" class="required">
+                                    <i class="fas fa-user-tie"></i>
+                                    Owner / Manager Name
+                                </label>
+                                <input type="text" id="ownerName" placeholder="Enter owner name" required>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="shopPhone" class="required">
+                                    <i class="fas fa-phone"></i>
+                                    Phone Number
+                                </label>
+                                <input type="tel" id="shopPhone" placeholder="+91 9876543210" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="shopEmail">
+                                    <i class="fas fa-envelope"></i>
+                                    Email
+                                </label>
+                                <input type="email" id="shopEmail" placeholder="shop@example.com">
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="shopDescription">
+                                <i class="fas fa-file-alt"></i>
+                                Shop Description
+                            </label>
+                            <textarea id="shopDescription" rows="3" placeholder="Brief description of your shop and services"></textarea>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="shopServices" class="required">
+                                <i class="fas fa-tools"></i>
+                                Service Types Offered
+                            </label>
+                            <select id="shopServices" multiple style="height:120px;">
+                                <option value="towing">Towing Service</option>
+                                <option value="tyre">Tyre Replacement</option>
+                                <option value="fuel">Fuel Delivery</option>
+                                <option value="battery">Battery Jump Start</option>
+                                <option value="mechanic">Mechanical Repair</option>
+                                <option value="diagnostics">Vehicle Diagnostics</option>
+                            </select>
+                            <small>Hold Ctrl/Cmd to select multiple</small>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="operatingHours">
+                                    <i class="fas fa-clock"></i>
+                                    Operating Hours
+                                </label>
+                                <input type="text" id="operatingHours" placeholder="Mon-Sat: 8AM-8PM" value="24/7">
+                            </div>
+                            <div class="form-group">
+                                <label for="serviceRadius">
+                                    <i class="fas fa-road"></i>
+                                    Service Area Radius (km)
+                                </label>
+                                <input type="number" id="serviceRadius" placeholder="15" value="20">
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="shopAddress" class="required">
+                                <i class="fas fa-map-marker-alt"></i>
+                                Shop Address
+                            </label>
+                            <input type="text" id="shopAddress" placeholder="Search or enter address">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>
+                                <i class="fas fa-map"></i>
+                                Shop Location (Drag marker to set)
+                            </label>
+                            <div class="map-container">
+                                <div id="shopMap"></div>
+                                <div class="map-controls">
+                                    <button onclick="getCurrentLocation()" title="Use My Location">
+                                        <i class="fas fa-location-arrow"></i>
+                                    </button>
+                                    <button onclick="searchLocation()" title="Search Location">
+                                        <i class="fas fa-search"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="latitude">Latitude</label>
+                                    <input type="text" id="latitude" placeholder="Latitude" readonly>
+                                </div>
+                                <div class="form-group">
+                                    <label for="longitude">Longitude</label>
+                                    <input type="text" id="longitude" placeholder="Longitude" readonly>
+                                </div>
+                            </div>
+                            <div class="location-status" id="locationStatus">Location not set</div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="paymentMethods">
+                                <i class="fas fa-credit-card"></i>
+                                Payment Methods Accepted
+                            </label>
+                            <input type="text" id="paymentMethods" placeholder="Cash, Card, UPI, etc." value="Cash, UPI, Card">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="websiteLink">
+                                <i class="fas fa-globe"></i>
+                                Website / Social Links
+                            </label>
+                            <input type="text" id="websiteLink" placeholder="https://yourwebsite.com">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label style="display:flex; align-items:center; gap:.5rem;">
+                                <input type="checkbox" id="isActive" checked style="width:auto;">
+                                <span>Active (Accept new service requests)</span>
+                            </label>
+                        </div>
+                        
+                        <div class="action-buttons">
+                            <button class="btn btn-view" type="button" onclick="previewShop()">
+                                <i class="fas fa-eye"></i> Preview Shop
+                            </button>
+                            <button class="btn btn-accept" type="submit" id="saveShopBtn">
+                                <i class="fas fa-save"></i> Save Shop Details
+                            </button>
+                            <button class="btn btn-reject" type="button" onclick="resetForm()">
+                                <i class="fas fa-redo"></i> Reset
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                
+                <!-- Shop Preview -->
+                <div class="shop-preview" id="shopPreview">
+                    <div class="preview-header">
+                        <h3 style="color:#0066ff;">Shop Preview</h3>
+                        <button class="btn btn-view" onclick="hidePreview()">
+                            <i class="fas fa-times"></i> Close
+                        </button>
+                    </div>
+                    <div id="previewContent"></div>
+                </div>
+            </div>
+
+            <!-- Other Sections (Placeholders) -->
+            <div id="mechanics" class="content-section">
+                <h1 class="section-title">
+                    <i class="fas fa-users"></i>
+                    Mechanics / Staff Management
+                </h1>
+                <p>Mechanics management content will be here...</p>
+            </div>
+            
+            <div id="earnings" class="content-section">
+                <h1 class="section-title">
+                    <i class="fas fa-money-bill-wave"></i>
+                    Earnings & Payments
+                </h1>
+                <p>Earnings content will be here...</p>
+            </div>
+            
+            <div id="reviews" class="content-section">
+                <h1 class="section-title">
+                    <i class="fas fa-star"></i>
+                    Reviews & Ratings
+                </h1>
+                <p>Reviews content will be here...</p>
+            </div>
+            
+            <div id="analytics" class="content-section">
+                <h1 class="section-title">
+                    <i class="fas fa-chart-bar"></i>
+                    Reports & Analytics
+                </h1>
+                <p>Analytics content will be here...</p>
+            </div>
+            
+            <div id="settings" class="content-section">
+                <h1 class="section-title">
+                    <i class="fas fa-cog"></i>
+                    Settings
+                </h1>
+                <p>Settings content will be here...</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- Setup Modal -->
+    <div class="modal-overlay" id="setupModal">
+        <div class="modal-content">
+            <div class="modal-icon">🏪</div>
+            <h2>Welcome to Your Admin Dashboard!</h2>
+            <p>Before you can access all features, please complete your shop profile setup.</p>
+            <div class="modal-buttons">
+                <button class="modal-btn primary" onclick="closeSetupModal()">Add Shop Details</button>
+                <button class="modal-btn secondary" onclick="logout()">Logout</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">
+        <i class="fas fa-check-circle"></i>
+        <div>
+            <strong id="toastTitle">Success!</strong>
+            <p id="toastMessage">Your request has been submitted successfully.</p>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCPs_NSfQvk7AkHXBqHlHxLN2L8tMQCmnM",
+            authDomain: "onroadassest.firebaseapp.com",
+            databaseURL: "https://onroadassest-default-rtdb.firebaseio.com",
+            projectId: "onroadassest",
+            storageBucket: "onroadassest.firebasestorage.app",
+            messagingSenderId: "894270726321",
+            appId: "1:894270726321:web:39ed2c38dd69449f6d0290",
+            measurementId: "G-GV418TMBC0"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const database = firebase.database();
+
+        // Global Variables
+        let currentAdmin = null;
+        let shopMap = null;
+        let activeJobsMap = null;
+        let shopMarker = null;
+        let jobMarkers = [];
+        let allRequests = [];
+        let allServiceRequests = [];
+        let shopDetails = null;
+        let earningsChart = null;
+
+        // DOM Elements
+        const setupModal = document.getElementById('setupModal');
+        const toast = document.getElementById('toast');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const shopForm = document.getElementById('shopForm');
+        const recentRequestsContainer = document.getElementById('recentRequests');
+        const allRequestsContainer = document.getElementById('allRequests');
+        const activeJobsList = document.getElementById('activeJobsList');
+        const adminNameEl = document.getElementById('adminName');
+        const adminAvatarEl = document.getElementById('adminAvatar');
+
+        // Initialize on DOM Load
+        document.addEventListener('DOMContentLoaded', function() {
+            checkAuthState();
+            setupEventListeners();
+            initShopMap();
+        });
+
+        function setupEventListeners() {
+            // Toast auto-hide
+            toast.addEventListener('click', hideToast);
+            
+            // File upload preview
+            const fileInput = document.getElementById('fileInput');
+            if (fileInput) {
+                fileInput.addEventListener('change', handleFileUpload);
+            }
+            
+            // Location input search
+            document.getElementById('shopAddress').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    searchLocation();
+                }
+            });
+        }
+
+        function checkAuthState() {
+            auth.onAuthStateChanged((user) => {
+                if (user) {
+                    currentAdmin = user;
+                    loadAdminProfile(user.uid);
+                    checkShopProfile(user.uid);
+                    loadServiceRequests(user.uid);
+                    loadActiveJobs(user.uid);
+                    loadDashboardData(user.uid);
+                } else {
+                    window.location.href = 'login.html';
+                }
+            });
+        }
+
+        function loadAdminProfile(userId) {
+            database.ref('users/' + userId).once('value')
+                .then((snapshot) => {
+                    if (snapshot.exists()) {
+                        const adminData = snapshot.val();
+                        adminNameEl.textContent = adminData.name || 'Admin';
+                        adminAvatarEl.textContent = adminData.name ? 
+                            adminData.name.charAt(0).toUpperCase() : 'A';
+                    }
+                })
+                .catch((error) => {
+                    console.error('Error loading admin profile:', error);
+                });
+        }
+
+        function checkShopProfile(userId) {
+            database.ref('shop_details/' + userId).once('value')
+                .then((snapshot) => {
+                    if (!snapshot.exists()) {
+                        // Show setup modal if no shop profile exists
+                        showSetupModal();
+                    } else {
+                        shopDetails = snapshot.val();
+                        loadShopProfile(shopDetails);
+                    }
+                })
+                .catch((error) => {
+                    console.error('Error checking shop profile:', error);
+                    showSetupModal();
+                });
+        }
+
+        function showSetupModal() {
+            setupModal.style.display = 'flex';
+            showSection('shop-profile', null);
+        }
+
+        function closeSetupModal() {
+            setupModal.style.display = 'none';
+        }
+
+        function loadShopProfile(shopData) {
+            // Populate form fields
+            document.getElementById('shopName').value = shopData.shopName || '';
+            document.getElementById('ownerName').value = shopData.ownerName || '';
+            document.getElementById('shopPhone').value = shopData.phone || '';
+            document.getElementById('shopEmail').value = shopData.email || '';
+            document.getElementById('shopDescription').value = shopData.description || '';
+            document.getElementById('operatingHours').value = shopData.operatingHours || '24/7';
+            document.getElementById('serviceRadius').value = shopData.serviceRadius || '20';
+            document.getElementById('shopAddress').value = shopData.address || '';
+            document.getElementById('latitude').value = shopData.latitude || '';
+            document.getElementById('longitude').value = shopData.longitude || '';
+            document.getElementById('paymentMethods').value = shopData.paymentMethods || 'Cash, UPI, Card';
+            document.getElementById('websiteLink').value = shopData.website || '';
+            document.getElementById('isActive').checked = shopData.isActive !== false;
+            
+            // Update form title
+            document.getElementById('shopFormTitle').innerHTML = `
+                <i class="fas fa-edit"></i>
+                Edit Shop Details
+            `;
+            
+            // Update location status
+            const locationStatus = document.getElementById('locationStatus');
+            if (shopData.latitude && shopData.longitude) {
+                locationStatus.textContent = 'Location set';
+                locationStatus.className = 'location-status active';
+            }
+            
+            // Populate services
+            if (shopData.services && Array.isArray(shopData.services)) {
+                const select = document.getElementById('shopServices');
+                for (let i = 0; i < select.options.length; i++) {
+                    select.options[i].selected = shopData.services.includes(select.options[i].value);
+                }
+            }
+            
+            // Update shop marker on map
+            if (shopData.latitude && shopData.longitude && shopMap) {
+                updateShopMarker(shopData.latitude, shopData.longitude, shopData.shopName);
+            }
+            
+            // Update save button text
+            document.getElementById('saveShopBtn').innerHTML = `
+                <i class="fas fa-sync-alt"></i> Update Shop Details
+            `;
+        }
+
+        function initShopMap() {
+            if (!document.getElementById('shopMap')) return;
+            
+            // Initialize map with default view (India)
+            shopMap = L.map('shopMap').setView([20.5937, 78.9629], 5);
+            
+            // Add OpenStreetMap tiles
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19,
+            }).addTo(shopMap);
+            
+            // Add click event to set location
+            shopMap.on('click', function(e) {
+                setShopLocation(e.latlng.lat, e.latlng.lng);
+            });
+            
+            // Add drag event for marker
+            if (shopMarker) {
+                shopMarker.on('dragend', function(e) {
+                    const position = shopMarker.getLatLng();
+                    setShopLocation(position.lat, position.lng);
+                });
+            }
+        }
+
+        function getCurrentLocation() {
+            showLoading('Getting your location...');
+            
+            if (!navigator.geolocation) {
+                showToast('error', 'Geolocation not supported', 'Please enable location services.');
+                hideLoading();
+                return;
+            }
+            
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    
+                    setShopLocation(lat, lng);
+                    
+                    // Get address from coordinates
+                    getAddressFromCoords(lat, lng)
+                        .then(address => {
+                            document.getElementById('shopAddress').value = address;
+                        })
+                        .catch(error => {
+                            console.error('Geocoding error:', error);
+                        })
+                        .finally(() => {
+                            hideLoading();
+                        });
+                },
+                (error) => {
+                    hideLoading();
+                    showToast('error', 'Location Error', 'Unable to get your location.');
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000
+                }
+            );
+        }
+
+        function searchLocation() {
+            const address = document.getElementById('shopAddress').value;
+            if (!address.trim()) {
+                showToast('error', 'Empty Address', 'Please enter an address to search.');
+                return;
+            }
+            
+            showLoading('Searching location...');
+            
+            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data && data.length > 0) {
+                        const lat = parseFloat(data[0].lat);
+                        const lon = parseFloat(data[0].lon);
+                        setShopLocation(lat, lon);
+                        shopMap.setView([lat, lon], 15);
+                        hideLoading();
+                    } else {
+                        hideLoading();
+                        showToast('error', 'Location Not Found', 'Could not find the specified address.');
+                    }
+                })
+                .catch(error => {
+                    hideLoading();
+                    console.error('Geocoding error:', error);
+                    showToast('error', 'Search Error', 'Unable to search location.');
+                });
+        }
+
+        async function getAddressFromCoords(lat, lng) {
+            try {
+                const response = await fetch(
+                    `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`
+                );
+                const data = await response.json();
+                return data.display_name || `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+            } catch (error) {
+                console.error('Reverse geocoding error:', error);
+                return `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+            }
+        }
+
+        function setShopLocation(lat, lng) {
+            document.getElementById('latitude').value = lat.toFixed(6);
+            document.getElementById('longitude').value = lng.toFixed(6);
+            
+            // Update status
+            const locationStatus = document.getElementById('locationStatus');
+            locationStatus.textContent = 'Location set';
+            locationStatus.className = 'location-status active';
+            
+            // Update marker on map
+            updateShopMarker(lat, lng);
+            
+            // Center map on location
+            shopMap.setView([lat, lng], 15);
+        }
+
+        function updateShopMarker(lat, lng, title = 'Shop Location') {
+            if (!shopMap) return;
+            
+            // Remove existing marker
+            if (shopMarker) {
+                shopMap.removeLayer(shopMarker);
+            }
+            
+            // Create custom icon
+            const shopIcon = L.divIcon({
+                html: `<div style="background: linear-gradient(135deg, #0066ff, #004acc); width: 50px; height: 50px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 20px rgba(0, 102, 255, 0.8); display: flex; align-items: center; justify-content: center; color: white; font-size: 24px;"><i class="fas fa-store"></i></div>`,
+                className: 'shop-marker',
+                iconSize: [50, 50],
+                iconAnchor: [25, 50]
+            });
+            
+            // Add draggable marker
+            shopMarker = L.marker([lat, lng], {
+                icon: shopIcon,
+                draggable: true
+            }).addTo(shopMap);
+            
+            // Bind popup
+            shopMarker.bindPopup(`<b>${title}</b><br>Drag to adjust location`).openPopup();
+            
+            // Add drag event
+            shopMarker.on('dragend', function(e) {
+                const position = shopMarker.getLatLng();
+                setShopLocation(position.lat, position.lng);
+            });
+        }
+
+        function saveShopDetails() {
+            if (!currentAdmin) {
+                showToast('error', 'Not Authenticated', 'Please login again.');
+                return;
+            }
+            
+            const shopId = currentAdmin.uid;
+            
+            // Validate required fields
+            const requiredFields = ['shopName', 'ownerName', 'shopPhone', 'shopAddress'];
+            for (const fieldId of requiredFields) {
+                const field = document.getElementById(fieldId);
+                if (!field.value.trim()) {
+                    showToast('error', 'Missing Information', `Please fill in ${field.previousElementSibling.textContent}`);
+                    field.focus();
+                    return;
+                }
+            }
+            
+            // Get selected services
+            const servicesSelect = document.getElementById('shopServices');
+            const selectedServices = [];
+            for (let i = 0; i < servicesSelect.options.length; i++) {
+                if (servicesSelect.options[i].selected) {
+                    selectedServices.push(servicesSelect.options[i].value);
+                }
+            }
+            
+            if (selectedServices.length === 0) {
+                showToast('error', 'No Services Selected', 'Please select at least one service type.');
+                return;
+            }
+            
+            showLoading('Saving shop details...');
+            
+            const shopData = {
+                shopId: shopId,
+                shopName: document.getElementById('shopName').value.trim(),
+                ownerName: document.getElementById('ownerName').value.trim(),
+                phone: document.getElementById('shopPhone').value.trim(),
+                email: document.getElementById('shopEmail').value.trim() || null,
+                description: document.getElementById('shopDescription').value.trim() || null,
+                services: selectedServices,
+                operatingHours: document.getElementById('operatingHours').value.trim() || '24/7',
+                serviceRadius: parseInt(document.getElementById('serviceRadius').value) || 20,
+                address: document.getElementById('shopAddress').value.trim(),
+                latitude: document.getElementById('latitude').value || null,
+                longitude: document.getElementById('longitude').value || null,
+                paymentMethods: document.getElementById('paymentMethods').value.trim() || 'Cash, UPI, Card',
+                website: document.getElementById('websiteLink').value.trim() || null,
+                isActive: document.getElementById('isActive').checked,
+                adminId: shopId,
+                createdAt: shopDetails ? shopDetails.createdAt : Date.now(),
+                updatedAt: Date.now(),
+                verified: false
+            };
+            
+            // Save to shop_details
+            database.ref('shop_details/' + shopId).set(shopData)
+                .then(() => {
+                    // Also save to shop_locations for easy querying
+                    if (shopData.latitude && shopData.longitude) {
+                        database.ref('shop_locations/' + shopId).set({
+                            shopId: shopId,
+                            shopName: shopData.shopName,
+                            latitude: shopData.latitude,
+                            longitude: shopData.longitude,
+                            services: shopData.services,
+                            isActive: shopData.isActive,
+                            updatedAt: Date.now()
+                        });
+                    }
+                    
+                    shopDetails = shopData;
+                    hideLoading();
+                    showToast('success', 'Shop Details Saved', 'Your shop profile has been updated successfully.');
+                    closeSetupModal();
+                })
+                .catch((error) => {
+                    hideLoading();
+                    console.error('Error saving shop details:', error);
+                    showToast('error', 'Save Failed', 'Failed to save shop details. Please try again.');
+                });
+        }
+
+        function loadServiceRequests(adminId) {
+            // Listen for all service requests
+            database.ref('customer_requests').on('value', (snapshot) => {
+                allServiceRequests = [];
+                if (snapshot.exists()) {
+                    const requests = snapshot.val();
+                    
+                    // Filter requests for this shop/admin
+                    Object.keys(requests).forEach(requestId => {
+                        const request = requests[requestId];
+                        if (request.selectedShop === adminId || 
+                            (request.shopId && request.shopId === adminId)) {
+                            request.id = requestId;
+                            allServiceRequests.push(request);
+                        }
+                    });
+                    
+                    // Sort by timestamp (newest first)
+                    allServiceRequests.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                    
+                    // Update KPI counters
+                    updateRequestCounters();
+                    
+                    // Render requests
+                    renderRecentRequests();
+                    renderAllRequests();
+                } else {
+                    // No requests
+                    recentRequestsContainer.innerHTML = `
+                        <div style="text-align: center; padding: 3rem; color: #666; grid-column: 1/-1;">
+                            <i class="fas fa-inbox" style="font-size: 3rem; margin-bottom: 1rem;"></i>
+                            <h3>No Service Requests Yet</h3>
+                            <p>Service requests will appear here when customers request assistance.</p>
+                        </div>
+                    `;
+                    
+                    allRequestsContainer.innerHTML = `
+                        <div style="text-align: center; padding: 3rem; color: #666; grid-column: 1/-1;">
+                            <i class="fas fa-inbox" style="font-size: 3rem; margin-bottom: 1rem;"></i>
+                            <h3>No Service Requests</h3>
+                            <p>Waiting for customer requests...</p>
+                        </div>
+                    `;
+                }
+            });
+        }
+
+        function updateRequestCounters() {
+            // Count pending requests
+            const pendingCount = allServiceRequests.filter(req => 
+                req.status === 'pending' || !req.status
+            ).length;
+            
+            document.getElementById('pendingRequests').textContent = pendingCount;
+            
+            // Count towing requests
+            const towingCount = allServiceRequests.filter(req => 
+                req.serviceType === 'towing'
+            ).length;
+            
+            document.getElementById('towingRequests').textContent = towingCount;
+        }
+
+        function renderRecentRequests() {
+            if (!recentRequestsContainer) return;
+            
+            // Show only last 5 requests
+            const recentRequests = allServiceRequests.slice(0, 5);
+            
+            if (recentRequests.length === 0) {
+                recentRequestsContainer.innerHTML = `
+                    <div style="text-align: center; padding: 2rem; color: #666; grid-column: 1/-1;">
+                        <i class="fas fa-inbox" style="font-size: 2rem; margin-bottom: 1rem;"></i>
+                        <p>No recent service requests</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            recentRequestsContainer.innerHTML = '';
+            
+            recentRequests.forEach(request => {
+                recentRequestsContainer.appendChild(createRequestCard(request));
+            });
+        }
+
+        function renderAllRequests() {
+            if (!allRequestsContainer) return;
+            
+            allRequestsContainer.innerHTML = '';
+            
+            if (allServiceRequests.length === 0) {
+                allRequestsContainer.innerHTML = `
+                    <div style="text-align: center; padding: 3rem; color: #666; grid-column: 1/-1;">
+                        <i class="fas fa-inbox" style="font-size: 3rem; margin-bottom: 1rem;"></i>
+                        <h3>No Service Requests</h3>
+                        <p>Waiting for customer requests...</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            allServiceRequests.forEach(request => {
+                allRequestsContainer.appendChild(createRequestCard(request, true));
+            });
+        }
+
+        function createRequestCard(request, showFullDetails = false) {
+            const card = document.createElement('div');
+            card.className = 'request-card';
+            
+            const status = request.status || 'pending';
+            const statusText = status.charAt(0).toUpperCase() + status.slice(1);
+            
+            let actionButtons = '';
+            if (status === 'pending') {
+                actionButtons = `
+                    <button class="btn btn-accept" onclick="acceptRequest('${request.id}')">
+                        <i class="fas fa-check"></i> Accept
+                    </button>
+                    <button class="btn btn-reject" onclick="rejectRequest('${request.id}')">
+                        <i class="fas fa-times"></i> Reject
+                    </button>
+                    <button class="btn btn-assign" onclick="showAssignModal('${request.id}')">
+                        <i class="fas fa-user-check"></i> Assign
+                    </button>
+                `;
+            } else if (status === 'accepted') {
+                actionButtons = `
+                    <button class="btn btn-assign" onclick="showAssignModal('${request.id}')">
+                        <i class="fas fa-user-check"></i> Assign to Mechanic
+                    </button>
+                    <button class="btn btn-view" onclick="viewRequestDetails('${request.id}')">
+                        <i class="fas fa-eye"></i> Details
+                    </button>
+                `;
+            } else if (status === 'assigned') {
+                actionButtons = `
+                    <button class="btn btn-view" onclick="trackJob('${request.id}')">
+                        <i class="fas fa-map-marker-alt"></i> Track
+                    </button>
+                    <button class="btn btn-accept" onclick="completeRequest('${request.id}')">
+                        <i class="fas fa-check-circle"></i> Complete
+                    </button>
+                `;
+            } else {
+                actionButtons = `
+                    <button class="btn btn-view" onclick="viewRequestDetails('${request.id}')">
+                        <i class="fas fa-eye"></i> View Details
+                    </button>
+                `;
+            }
+            
+            const details = showFullDetails ? `
+                <div class="request-details">
+                    <div class="detail-item">
+                        <i class="fas fa-user"></i>
+                        <strong>Customer:</strong> ${escapeHtml(request.customerName || 'Unknown')}
+                    </div>
+                    <div class="detail-item">
+                        <i class="fas fa-phone"></i>
+                        <strong>Phone:</strong> ${escapeHtml(request.customerPhone || 'N/A')}
+                    </div>
+                    <div class="detail-item">
+                        <i class="fas fa-car"></i>
+                        <strong>Vehicle:</strong> ${escapeHtml(request.vehicleType || '')} - ${escapeHtml(request.vehicleNumber || '')}
+                    </div>
+                    <div class="detail-item">
+                        <i class="fas fa-map-marker-alt"></i>
+                        <strong>Location:</strong> ${escapeHtml(request.address || request.location || 'Not provided')}
+                    </div>
+                    <div class="detail-item">
+                        <i class="fas fa-clock"></i>
+                        <strong>Time:</strong> ${new Date(request.timestamp).toLocaleString()}
+                    </div>
+                    ${request.amount ? `<div class="detail-item">
+                        <i class="fas fa-rupee-sign"></i>
+                        <strong>Amount:</strong> ₹${escapeHtml(request.amount)}
+                    </div>` : ''}
+                </div>
+            ` : `
+                <div class="request-details">
+                    <div class="detail-item">
+                        <i class="fas fa-user"></i>
+                        <strong>Customer:</strong> ${escapeHtml(request.customerName || 'Unknown')}
+                    </div>
+                    <div class="detail-item">
+                        <i class="fas fa-car"></i>
+                        <strong>Vehicle:</strong> ${escapeHtml(request.vehicleType || '')}
+                    </div>
+                    <div class="detail-item">
+                        <i class="fas fa-map-marker-alt"></i>
+                        <strong>Location:</strong> ${truncateText(request.address || request.location || '', 30)}
+                    </div>
+                    <div class="detail-item">
+                        <i class="fas fa-clock"></i>
+                        <strong>Time:</strong> ${timeAgo(request.timestamp)}
+                    </div>
+                </div>
+            `;
+            
+            card.innerHTML = `
+                <div class="request-header">
+                    <div>
+                        <span class="request-id">${request.id}</span>
+                        <div style="font-size: 0.9rem; color: #666; margin-top: 0.3rem;">
+                            <i class="fas fa-${getServiceIcon(request.serviceType)}"></i>
+                            ${escapeHtml(request.serviceType || 'Service')}
+                        </div>
+                    </div>
+                    <span class="status-badge ${status}">${statusText}</span>
+                </div>
+                ${details}
+                ${request.problemDescription ? `
+                    <div style="margin: 1rem 0; padding: 0.8rem; background: #f8f9fa; border-radius: 8px;">
+                        <strong>Problem:</strong> ${truncateText(escapeHtml(request.problemDescription), 100)}
+                    </div>
+                ` : ''}
+                <div class="action-buttons">
+                    ${actionButtons}
+                </div>
+            `;
+            
+            return card;
+        }
+
+        function getServiceIcon(serviceType) {
+            switch(serviceType) {
+                case 'towing': return 'truck-tow';
+                case 'tyre': return 'tire';
+                case 'fuel': return 'gas-pump';
+                case 'battery': return 'car-battery';
+                case 'mechanic': return 'tools';
+                default: return 'tools';
+            }
+        }
+
+        function acceptRequest(requestId) {
+            if (!currentAdmin) return;
+            
+            database.ref('customer_requests/' + requestId).update({
+                status: 'accepted',
+                acceptedBy: currentAdmin.uid,
+                acceptedAt: Date.now(),
+                shopName: shopDetails ? shopDetails.shopName : 'Shop'
+            })
+            .then(() => {
+                showToast('success', 'Request Accepted', 'Service request has been accepted.');
+            })
+            .catch((error) => {
+                console.error('Error accepting request:', error);
+                showToast('error', 'Accept Failed', 'Failed to accept request.');
+            });
+        }
+
+        function rejectRequest(requestId) {
+            const reason = prompt('Enter reason for rejection:');
+            if (!reason) return;
+            
+            database.ref('customer_requests/' + requestId).update({
+                status: 'rejected',
+                rejectedBy: currentAdmin.uid,
+                rejectedAt: Date.now(),
+                rejectionReason: reason
+            })
+            .then(() => {
+                showToast('success', 'Request Rejected', 'Service request has been rejected.');
+            })
+            .catch((error) => {
+                console.error('Error rejecting request:', error);
+                showToast('error', 'Reject Failed', 'Failed to reject request.');
+            });
+        }
+
+        function completeRequest(requestId) {
+            database.ref('customer_requests/' + requestId).update({
+                status: 'completed',
+                completedAt: Date.now()
+            })
+            .then(() => {
+                showToast('success', 'Request Completed', 'Service marked as completed.');
+            })
+            .catch((error) => {
+                console.error('Error completing request:', error);
+                showToast('error', 'Complete Failed', 'Failed to mark as completed.');
+            });
+        }
+
+        function showAssignModal(requestId) {
+            // Here you would show a modal to assign to a mechanic
+            // For now, just accept the request
+            acceptRequest(requestId);
+        }
+
+        function viewRequestDetails(requestId) {
+            const request = allServiceRequests.find(req => req.id === requestId);
+            if (!request) return;
+            
+            alert(`
+                Request Details:
+                
+                ID: ${request.id}
+                Customer: ${request.customerName}
+                Phone: ${request.customerPhone}
+                Email: ${request.customerEmail || 'N/A'}
+                Service: ${request.serviceType}
+                Vehicle: ${request.vehicleType} - ${request.vehicleNumber}
+                Problem: ${request.problemDescription || 'N/A'}
+                Location: ${request.address || request.location || 'N/A'}
+                Status: ${request.status || 'pending'}
+                Amount: ₹${request.amount || '0'}
+                Time: ${new Date(request.timestamp).toLocaleString()}
+                ${request.additionalNotes ? `Notes: ${request.additionalNotes}` : ''}
+            `);
+        }
+
+        function trackJob(requestId) {
+            const request = allServiceRequests.find(req => req.id === requestId);
+            if (!request) return;
+            
+            // Show active jobs section
+            showSection('active-jobs', null);
+            
+            // Here you would implement actual tracking
+            showToast('info', 'Tracking Job', `Tracking job ${requestId}`);
+        }
+
+        function filterRequests() {
+            const statusFilter = document.getElementById('filterStatus').value;
+            const serviceFilter = document.getElementById('filterService').value;
+            const searchTerm = document.getElementById('searchRequests').value.toLowerCase();
+            
+            const filteredRequests = allServiceRequests.filter(request => {
+                // Status filter
+                if (statusFilter !== 'all' && request.status !== statusFilter) {
+                    return false;
+                }
+                
+                // Service filter
+                if (serviceFilter !== 'all' && request.serviceType !== serviceFilter) {
+                    return false;
+                }
+                
+                // Search filter
+                if (searchTerm) {
+                    const searchableText = `
+                        ${request.customerName || ''} 
+                        ${request.customerPhone || ''}
+                        ${request.vehicleNumber || ''}
+                        ${request.vehicleType || ''}
+                        ${request.problemDescription || ''}
+                    `.toLowerCase();
+                    
+                    if (!searchableText.includes(searchTerm)) {
+                        return false;
+                    }
+                }
+                
+                return true;
+            });
+            
+            // Render filtered requests
+            renderFilteredRequests(filteredRequests);
+        }
+
+        function renderFilteredRequests(requests) {
+            if (!allRequestsContainer) return;
+            
+            allRequestsContainer.innerHTML = '';
+            
+            if (requests.length === 0) {
+                allRequestsContainer.innerHTML = `
+                    <div style="text-align: center; padding: 3rem; color: #666; grid-column: 1/-1;">
+                        <i class="fas fa-search" style="font-size: 3rem; margin-bottom: 1rem;"></i>
+                        <h3>No Matching Requests</h3>
+                        <p>Try changing your filters or search term.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            requests.forEach(request => {
+                allRequestsContainer.appendChild(createRequestCard(request, true));
+            });
+        }
+
+        function loadActiveJobs(adminId) {
+            database.ref('active_jobs').on('value', (snapshot) => {
+                const jobs = snapshot.val() || {};
+                const activeJobs = [];
+                
+                // Collect all active jobs
+                Object.keys(jobs).forEach(mechanicId => {
+                    const mechanicJobs = jobs[mechanicId];
+                    Object.keys(mechanicJobs).forEach(jobId => {
+                        const job = mechanicJobs[jobId];
+                        if (job.shopId === adminId || job.assignedBy === adminId) {
+                            job.id = jobId;
+                            job.mechanicId = mechanicId;
+                            activeJobs.push(job);
+                        }
+                    });
+                });
+                
+                // Update counter
+                document.getElementById('activeJobs').textContent = activeJobs.length;
+                
+                // Render jobs list
+                renderActiveJobs(activeJobs);
+            });
+        }
+
+        function renderActiveJobs(jobs) {
+            if (!activeJobsList) return;
+            
+            activeJobsList.innerHTML = '';
+            
+            if (jobs.length === 0) {
+                activeJobsList.innerHTML = `
+                    <div style="text-align: center; padding: 3rem; color: #666; grid-column: 1/-1;">
+                        <i class="fas fa-car" style="font-size: 3rem; margin-bottom: 1rem;"></i>
+                        <h3>No Active Jobs</h3>
+                        <p>Assign jobs from service requests to see them here.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            jobs.forEach(job => {
+                const card = document.createElement('div');
+                card.className = 'request-card';
+                
+                card.innerHTML = `
+                    <div class="request-header">
+                        <div>
+                            <span class="request-id">${job.id}</span>
+                            <div style="font-size: 0.9rem; color: #666; margin-top: 0.3rem;">
+                                <i class="fas fa-${getServiceIcon(job.serviceType)}"></i>
+                                ${escapeHtml(job.serviceType || 'Service')}
+                            </div>
+                        </div>
+                        <span class="status-badge ${job.status || 'active'}">${(job.status || 'active').toUpperCase()}</span>
+                    </div>
+                    <div class="request-details">
+                        <div class="detail-item">
+                            <i class="fas fa-user"></i>
+                            <strong>Customer:</strong> ${escapeHtml(job.customerName || 'Unknown')}
+                        </div>
+                        <div class="detail-item">
+                            <i class="fas fa-user-cog"></i>
+                            <strong>Mechanic:</strong> ${escapeHtml(job.mechanicName || 'Not assigned')}
+                        </div>
+                        <div class="detail-item">
+                            <i class="fas fa-map-marker-alt"></i>
+                            <strong>Location:</strong> ${truncateText(job.location || job.address || '', 30)}
+                        </div>
+                        <div class="detail-item">
+                            <i class="fas fa-clock"></i>
+                            <strong>Assigned:</strong> ${timeAgo(job.assignedAt || job.timestamp)}
+                        </div>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="btn btn-view" onclick="viewJobDetails('${job.id}')">
+                            <i class="fas fa-eye"></i> Details
+                        </button>
+                        <button class="btn btn-assign" onclick="trackJobOnMap('${job.id}')">
+                            <i class="fas fa-map-marker-alt"></i> Track on Map
+                        </button>
+                        ${job.status !== 'completed' ? `
+                            <button class="btn btn-accept" onclick="completeJob('${job.id}', '${job.mechanicId}')">
+                                <i class="fas fa-check-circle"></i> Complete
+                            </button>
+                        ` : ''}
+                    </div>
+                `;
+                
+                activeJobsList.appendChild(card);
+            });
+        }
+
+        function viewJobDetails(jobId) {
+            // Implement job details view
+            showToast('info', 'Job Details', `Viewing job ${jobId}`);
+        }
+
+        function trackJobOnMap(jobId) {
+            // Implement map tracking
+            showToast('info', 'Tracking', `Tracking job ${jobId} on map`);
+        }
+
+        function completeJob(jobId, mechanicId) {
+            database.ref(`active_jobs/${mechanicId}/${jobId}`).update({
+                status: 'completed',
+                completedAt: Date.now()
+            })
+            .then(() => {
+                showToast('success', 'Job Completed', 'Job marked as completed.');
+            })
+            .catch((error) => {
+                console.error('Error completing job:', error);
+                showToast('error', 'Complete Failed', 'Failed to complete job.');
+            });
+        }
+
+        function loadDashboardData(adminId) {
+            // Load today's earnings
+            const today = new Date().toISOString().split('T')[0];
+            let todayEarnings = 0;
+            
+            database.ref('earnings').once('value')
+                .then((snapshot) => {
+                    if (snapshot.exists()) {
+                        const earnings = snapshot.val();
+                        Object.values(earnings).forEach(earning => {
+                            if (earning.date === today && earning.shopId === adminId) {
+                                todayEarnings += parseFloat(earning.amount || 0);
+                            }
+                        });
+                    }
+                    
+                    document.getElementById('todayEarnings').textContent = `₹${todayEarnings}`;
+                })
+                .catch((error) => {
+                    console.error('Error loading earnings:', error);
+                });
+            
+            // Initialize earnings chart
+            initializeEarningsChart(adminId);
+        }
+
+        function initializeEarningsChart(adminId) {
+            const ctx = document.getElementById('earningsChart');
+            if (!ctx) return;
+            
+            earningsChart = new Chart(ctx.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    datasets: [{
+                        label: 'Earnings (₹)',
+                        data: [0, 0, 0, 0, 0, 0, 0],
+                        borderColor: '#0066ff',
+                        backgroundColor: 'rgba(0, 102, 255, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(0,0,0,0.05)'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: 'rgba(0,0,0,0.05)'
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Load chart data
+            loadEarningsChartData(adminId);
+        }
+
+        function loadEarningsChartData(adminId) {
+            // Load last 7 days earnings
+            // This is a simplified version - you would need to implement actual data loading
+            const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            const data = [1500, 2200, 1800, 2500, 3000, 2800, 3500];
+            
+            if (earningsChart) {
+                earningsChart.data.datasets[0].data = data;
+                earningsChart.update();
+            }
+        }
+
+        function previewShop() {
+            if (!shopForm.checkValidity()) {
+                shopForm.reportValidity();
+                return;
+            }
+            
+            const previewContent = document.getElementById('previewContent');
+            const servicesSelect = document.getElementById('shopServices');
+            const selectedServices = [];
+            
+            for (let i = 0; i < servicesSelect.options.length; i++) {
+                if (servicesSelect.options[i].selected) {
+                    selectedServices.push(servicesSelect.options[i].text);
+                }
+            }
+            
+            previewContent.innerHTML = `
+                <div style="margin-bottom: 2rem;">
+                    <h4 style="color: #0066ff; margin-bottom: 1rem;">${document.getElementById('shopName').value}</h4>
+                    <p><strong>Owner:</strong> ${document.getElementById('ownerName').value}</p>
+                    <p><strong>Phone:</strong> ${document.getElementById('shopPhone').value}</p>
+                    <p><strong>Email:</strong> ${document.getElementById('shopEmail').value || 'Not provided'}</p>
+                    <p><strong>Address:</strong> ${document.getElementById('shopAddress').value}</p>
+                    <p><strong>Operating Hours:</strong> ${document.getElementById('operatingHours').value}</p>
+                    <p><strong>Service Area:</strong> ${document.getElementById('serviceRadius').value} km radius</p>
+                    <p><strong>Payment Methods:</strong> ${document.getElementById('paymentMethods').value}</p>
+                    <p><strong>Services Offered:</strong> ${selectedServices.join(', ')}</p>
+                    ${document.getElementById('shopDescription').value ? `
+                        <p><strong>Description:</strong> ${document.getElementById('shopDescription').value}</p>
+                    ` : ''}
+                    <p><strong>Status:</strong> ${document.getElementById('isActive').checked ? 'Active ✅' : 'Inactive ❌'}</p>
+                </div>
+                <div style="background: #f8f9fa; padding: 1rem; border-radius: 8px;">
+                    <p><small><i class="fas fa-info-circle"></i> This is how customers will see your shop profile.</small></p>
+                </div>
+            `;
+            
+            document.getElementById('shopPreview').classList.add('active');
+        }
+
+        function hidePreview() {
+            document.getElementById('shopPreview').classList.remove('active');
+        }
+
+        function resetForm() {
+            if (shopDetails) {
+                loadShopProfile(shopDetails);
+            } else {
+                shopForm.reset();
+                document.getElementById('shopServices').selectedIndex = -1;
+                document.getElementById('latitude').value = '';
+                document.getElementById('longitude').value = '';
+                document.getElementById('locationStatus').textContent = 'Location not set';
+                document.getElementById('locationStatus').className = 'location-status inactive';
+                
+                if (shopMarker) {
+                    shopMap.removeLayer(shopMarker);
+                    shopMarker = null;
+                }
+            }
+            
+            showToast('info', 'Form Reset', 'Form has been reset to previous values.');
+        }
+
+        function showSection(sectionId, clickedLink) {
+            // Hide all sections
+            document.querySelectorAll('.content-section').forEach(section => {
+                section.classList.remove('active');
+            });
+            
+            // Show selected section
+            const targetSection = document.getElementById(sectionId);
+            if (targetSection) {
+                targetSection.classList.add('active');
+            }
+            
+            // Update sidebar active state
+            const menuLinks = document.querySelectorAll('.sidebar-menu a');
+            menuLinks.forEach(link => link.classList.remove('active'));
+            
+            if (clickedLink) {
+                clickedLink.classList.add('active');
+            } else {
+                // Find and activate the corresponding menu item
+                menuLinks.forEach(link => {
+                    if (link.getAttribute('onclick') && link.getAttribute('onclick').includes(sectionId)) {
+                        link.classList.add('active');
+                    }
+                });
+            }
+            
+            // Close mobile sidebar
+            if (window.innerWidth <= 768) {
+                toggleSidebar();
+            }
+            
+            // Initialize maps if needed
+            if (sectionId === 'shop-profile' && shopMap) {
+                setTimeout(() => {
+                    shopMap.invalidateSize();
+                    if (shopDetails && shopDetails.latitude && shopDetails.longitude) {
+                        shopMap.setView([shopDetails.latitude, shopDetails.longitude], 15);
+                    }
+                }, 300);
+            }
+            
+            if (sectionId === 'active-jobs') {
+                initActiveJobsMap();
+            }
+        }
+
+        function initActiveJobsMap() {
+            if (!document.getElementById('activeJobsMap') || activeJobsMap) return;
+            
+            activeJobsMap = L.map('activeJobsMap').setView([20.5937, 78.9629], 5);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19,
+            }).addTo(activeJobsMap);
+            
+            L.control.scale().addTo(activeJobsMap);
+        }
+
+        function centerMapOnJobs() {
+            if (activeJobsMap && shopDetails && shopDetails.latitude && shopDetails.longitude) {
+                activeJobsMap.setView([shopDetails.latitude, shopDetails.longitude], 15);
+            }
+        }
+
+        function refreshJobsMap() {
+            if (activeJobsMap) {
+                activeJobsMap.invalidateSize();
+            }
+        }
+
+        function handleFileUpload(e) {
+            const files = e.target.files;
+            const previewContainer = document.getElementById('imagePreview');
+            previewContainer.innerHTML = '';
+            
+            for (let i = 0; i < Math.min(files.length, 5); i++) {
+                const file = files[i];
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    const previewDiv = document.createElement('div');
+                    previewDiv.className = 'image-preview';
+                    previewDiv.innerHTML = `
+                        <img src="${e.target.result}" alt="Preview">
+                        <button class="remove-btn" onclick="this.parentElement.remove()">×</button>
+                    `;
+                    previewContainer.appendChild(previewDiv);
+                };
+                
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function showLoading(message) {
+            loadingOverlay.classList.add('active');
+        }
+
+        function hideLoading() {
+            loadingOverlay.classList.remove('active');
+        }
+
+        function showToast(type, title, message) {
+            const toastTitle = document.getElementById('toastTitle');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastIcon = toast.querySelector('i');
+            
+            // Set type
+            toast.className = 'toast';
+            toast.classList.add(type);
+            
+            switch(type) {
+                case 'success':
+                    toastIcon.className = 'fas fa-check-circle';
+                    break;
+                case 'error':
+                    toastIcon.className = 'fas fa-exclamation-circle';
+                    break;
+                case 'info':
+                    toastIcon.className = 'fas fa-info-circle';
+                    break;
+            }
+            
+            // Set content
+            toastTitle.textContent = title;
+            toastMessage.textContent = message;
+            
+            // Show
+            toast.classList.add('show');
+            
+            // Auto-hide
+            setTimeout(hideToast, 5000);
+        }
+
+        function hideToast() {
+            toast.classList.remove('show');
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const hamburger = document.querySelector('.hamburger');
+            sidebar.classList.toggle('active');
+            hamburger.classList.toggle('active');
+        }
+
+        function logout() {
+            auth.signOut().then(() => {
+                window.location.href = 'login.html';
+            });
+        }
+
+        // Utility functions
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function truncateText(text, maxLength) {
+            if (text.length <= maxLength) return text;
+            return text.substring(0, maxLength) + '...';
+        }
+
+        function timeAgo(timestamp) {
+            if (!timestamp) return 'Unknown';
+            const now = Date.now();
+            const diff = Math.floor((now - timestamp) / 1000);
+            
+            if (diff < 60) return 'Just now';
+            if (diff < 3600) return Math.floor(diff / 60) + ' min ago';
+            if (diff < 86400) return Math.floor(diff / 3600) + ' hours ago';
+            return Math.floor(diff / 86400) + ' days ago';
+        }
+
+        // Make functions globally available
+        window.showSection = showSection;
+        window.toggleSidebar = toggleSidebar;
+        window.logout = logout;
+        window.saveShopDetails = saveShopDetails;
+        window.resetForm = resetForm;
+        window.previewShop = previewShop;
+        window.hidePreview = hidePreview;
+        window.getCurrentLocation = getCurrentLocation;
+        window.searchLocation = searchLocation;
+        window.closeSetupModal = closeSetupModal;
+        window.acceptRequest = acceptRequest;
+        window.rejectRequest = rejectRequest;
+        window.completeRequest = completeRequest;
+        window.showAssignModal = showAssignModal;
+        window.viewRequestDetails = viewRequestDetails;
+        window.trackJob = trackJob;
+        window.filterRequests = filterRequests;
+        window.viewJobDetails = viewJobDetails;
+        window.trackJobOnMap = trackJobOnMap;
+        window.completeJob = completeJob;
+        window.centerMapOnJobs = centerMapOnJobs;
+        window.refreshJobsMap = refreshJobsMap;
+    </script>
+</body>
+</html>

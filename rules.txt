@@ -1,0 +1,357 @@
+{
+  "rules": {
+    // Admin emails for mechanic lookup
+    "admin_emails": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // User profiles (customers, admins, mechanics)
+    "users": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // Shop details and profiles
+    "shop_details": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // Optimized shop locations for queries
+    "shop_locations": {
+      ".read": "auth != null",
+      "$shopId": {
+        ".write": "auth != null && auth.uid === $shopId"
+      }
+    },
+    
+    // Mechanic requests from mechanics to shops
+    "mechanic_requests": {
+      ".read": "auth != null",
+      "$shopId": {
+        ".write": "auth != null"
+      }
+    },
+    
+    // Mechanics profiles
+    "mechanics": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && (auth.uid === $uid || root.child('shop_details/' + auth.uid).exists())"
+      }
+    },
+    
+    // Customer service requests
+    "customer_requests": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$requestId": {
+        ".read": "auth != null && (data.child('userId').val() === auth.uid || root.child('shop_details/' + auth.uid).exists() || root.child('mechanics/' + auth.uid).exists())",
+        ".write": "auth != null && (data.child('userId').val() === auth.uid || root.child('shop_details/' + auth.uid).exists() || root.child('mechanics/' + auth.uid).exists())"
+      }
+    },
+    
+    // Shop-specific requests (duplicate for faster queries)
+    "shop_requests": {
+      "$shopId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    
+    // Active jobs assigned to mechanics
+    "active_jobs": {
+      ".read": "auth != null",
+      "$mechanicId": {
+        ".write": "auth != null && (auth.uid === $mechanicId || root.child('shop_details/' + auth.uid).exists())",
+        ".read": "auth != null && (auth.uid === $mechanicId || root.child('shop_details/' + auth.uid).exists() || data.child(auth.uid).child('userId').val() === auth.uid)"
+      }
+    },
+    
+    // Job history (completed jobs)
+    "job_history": {
+      "$mechanicId": {
+        ".read": "auth != null && auth.uid === $mechanicId",
+        ".write": "auth != null && auth.uid === $mechanicId"
+      }
+    },
+    
+    // Completed jobs (alternative path)
+    "completed_jobs": {
+      "$mechanicId": {
+        ".read": "auth != null && auth.uid === $mechanicId",
+        ".write": "auth != null && auth.uid === $mechanicId"
+      }
+    },
+    
+    // Earnings and payments
+    "earnings": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // Reviews and ratings
+    "reviews": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "requests": {
+        "$requestId": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        }
+      },
+      "shops": {
+        "$shopId": {
+          "$requestId": {
+            ".read": "auth != null",
+            ".write": "auth != null"
+          }
+        }
+      },
+      "mechanics": {
+        "$mechanicId": {
+          "$requestId": {
+            ".read": "auth != null",
+            ".write": "auth != null"
+          }
+        }
+      }
+    },
+    
+    // ========== NEW: REAL-TIME LOCATION TRACKING ==========
+    // Primary location storage for mechanics (real-time updates)
+    "mechanic_locations": {
+      ".read": "auth != null",
+      ".indexOn": ["mechanicId", "jobId", "timestamp", "online"],
+      "$mechanicId": {
+        // Only the mechanic can write their own location
+        ".write": "auth != null && auth.uid === $mechanicId",
+        // Anyone authenticated can read location (customers need to see mechanic location)
+        ".read": "auth != null",
+        
+        // Validate location data structure
+        ".validate": "newData.hasChildren(['latitude', 'longitude', 'timestamp']) && 
+                     newData.child('latitude').isNumber() && 
+                     newData.child('longitude').isNumber() && 
+                     newData.child('timestamp').isNumber() &&
+                     newData.child('latitude').val() >= -90 && newData.child('latitude').val() <= 90 &&
+                     newData.child('longitude').val() >= -180 && newData.child('longitude').val() <= 180"
+      }
+    },
+    
+    // Location history for trip playback (optional)
+    "mechanic_location_history": {
+      ".read": "auth != null",
+      "$mechanicId": {
+        // Only the mechanic can write their history
+        ".write": "auth != null && auth.uid === $mechanicId",
+        // Mechanic and admin/shop can read history
+        ".read": "auth != null && (auth.uid === $mechanicId || root.child('shop_details/' + auth.uid).exists())",
+        
+        "$timestamp": {
+          ".validate": "newData.hasChildren(['latitude', 'longitude', 'timestamp']) &&
+                       newData.child('latitude').isNumber() &&
+                       newData.child('longitude').isNumber() &&
+                       newData.child('timestamp').isNumber()"
+        }
+      }
+    },
+    
+    // Public tracking IDs for sharing (optional - for customers without accounts)
+    "public_tracking": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      
+      "$trackingId": {
+        // Anyone with the tracking ID can read (for sharing)
+        ".read": "auth != null",
+        // Only the creator can write
+        ".write": "auth != null",
+        
+        // Validate structure
+        ".validate": "newData.hasChildren(['mechanicId', 'customerId', 'requestId', 'expiresAt'])",
+        
+        "mechanicId": {
+          ".validate": "newData.isString()"
+        },
+        "customerId": {
+          ".validate": "newData.isString()"
+        },
+        "requestId": {
+          ".validate": "newData.isString()"
+        },
+        "expiresAt": {
+          ".validate": "newData.isNumber() && newData.val() > now"
+        }
+      }
+    },
+    
+    // Job-specific tracking links
+    "job_tracking": {
+      "$requestId": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        
+        "mechanicId": {
+          ".validate": "newData.isString()"
+        },
+        "trackingId": {
+          ".validate": "newData.isString()"
+        },
+        "active": {
+          ".validate": "newData.isBoolean()"
+        },
+        "startedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "completedAt": {
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+    // ========== END NEW LOCATION TRACKING ==========
+    
+    // Shop mechanics relationship
+    "shop_mechanics": {
+      "$shopId": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('shop_details/' + auth.uid).exists()"
+      }
+    },
+    
+    // Admin messages/chat
+    "admin_messages": {
+      "$shopId": {
+        "$mechanicId": {
+          ".read": "auth != null && (auth.uid === $shopId || auth.uid === $mechanicId)",
+          ".write": "auth != null && (auth.uid === $shopId || auth.uid === $mechanicId)"
+        }
+      }
+    },
+    
+    // ========== NEW: CONNECTION REQUESTS ==========
+    "connection_requests": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["mechanicId", "adminId", "status"],
+      
+      "$requestId": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        
+        // Validate request structure
+        ".validate": "newData.hasChildren(['mechanicId', 'mechanicEmail', 'adminId', 'adminEmail', 'status', 'requestedAt'])",
+        
+        "mechanicId": {
+          ".validate": "newData.isString() && (newData.val() === auth.uid || root.child('shop_details/' + auth.uid).exists())"
+        },
+        "mechanicName": {
+          ".validate": "newData.isString()"
+        },
+        "mechanicEmail": {
+          ".validate": "newData.isString()"
+        },
+        "mechanicPhone": {
+          ".validate": "newData.isString()"
+        },
+        "adminId": {
+          ".validate": "newData.isString()"
+        },
+        "adminEmail": {
+          ".validate": "newData.isString()"
+        },
+        "status": {
+          ".validate": "newData.isString() && (newData.val() === 'pending' || newData.val() === 'accepted' || newData.val() === 'rejected')"
+        },
+        "requestedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "processedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "processedBy": {
+          ".validate": "newData.isString()"
+        },
+        "expiresAt": {
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+    // ========== END CONNECTION REQUESTS ==========
+    
+    // Notifications
+    "notifications": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      
+      "admin": {
+        "$notificationId": {
+          ".read": "auth != null && root.child('shop_details/' + auth.uid).exists()",
+          ".write": "auth != null"
+        }
+      },
+      
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null"
+      }
+    },
+    
+    // Admin settings
+    "admin_settings": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // Mechanic settings
+    "mechanic_settings": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // Tracked devices history
+    "tracked_devices": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null && auth.uid === $userId"
+      }
+    },
+    
+    // Customer favorites/bookmarks
+    "customer_favorites": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null && auth.uid === $userId"
+      }
+    },
+    
+    // Customer booking history
+    "customer_bookings": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null && auth.uid === $userId"
+      }
+    },
+    
+    // Analytics data
+    "analytics": {
+      "$shopId": {
+        ".read": "auth != null && auth.uid === $shopId",
+        ".write": "auth != null && auth.uid === $shopId"
+      }
+    }
+  }
+}

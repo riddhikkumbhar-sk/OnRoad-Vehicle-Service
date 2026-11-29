@@ -1,0 +1,573 @@
+i want like this , means before click on completing job button
+the message like appear where i want two button cash / upi (online) and then mechanic chose one button
+and after clicking on it there the text msg appear where mechaic type how much money customer have given ,and thn after clicking on send 
+the payment texted by mechanic is stored in database and showing into all detials of payment in admin pannel .bcz here because of security icant 
+use real payment methods hence  
+
+
+
+I want to implement a secure payment confirmation feature in my mechanic panel before completing a job. When the mechanic clicks on the "Complete Job" button, a popup modal should appear asking the mechanic to select the payment method with two options: "Cash" and "UPI (Online)". After selecting one option, an input field should appear where the mechanic can manually enter the amount received from the customer. Once the mechanic enters the amount and clicks the "Send" button, the payment details (including job ID, customer ID, mechanic ID, selected payment method, entered amount, date and time, and job reference details) should be stored securely in the database. These stored payment records must then be visible in the Admin Panel under a dedicated "Payment Details" or "Transaction History" section, showing all completed job payments with full details. Since real payment gateway integration cannot be used due to security restrictions, this feature will act as a manual payment confirmation system where the mechanic confirms the received payment and the system records it for tracking and administrative purposes.
+
+
+
+
+I want to implement a secure payment confirmation feature in my mechanic panel before completing a job. When the mechanic clicks on the "Complete Job" button, a popup modal should appear asking the mechanic to select the payment method with two options: "Cash" and "UPI (Online)". After selecting one option, an input field should appear where the mechanic can manually enter the amount received from the customer. Once the mechanic enters the amount and clicks the "Send" button, the payment details (including job ID, customer ID, mechanic ID, selected payment method, entered amount, date and time, and job reference details) should be stored securely in the database. These stored payment records must then be visible in the Admin Panel under a dedicated "Payment Details" or "Transaction History" section, showing all completed job payments with full details. Since real payment gateway integration cannot be used due to security restrictions, this feature will act as a manual payment confirmation system where the mechanic confirms the received payment and the system records it for tracking and administrative purposes...
+
+this are my firebase rules - {
+  "rules": {
+    // Admin emails for mechanic lookup
+    "admin_emails": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // User profiles (customers, admins, mechanics)
+    "users": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // Shop details and profiles
+    "shop_details": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // Optimized shop locations for queries
+    "shop_locations": {
+      ".read": "auth != null",
+      "$shopId": {
+        ".write": "auth != null && auth.uid === $shopId"
+      }
+    },
+    
+    // Mechanic requests from mechanics to shops
+    "mechanic_requests": {
+      ".read": "auth != null",
+      "$shopId": {
+        ".write": "auth != null"
+      }
+    },
+    
+    // Mechanics profiles
+    "mechanics": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && (auth.uid === $uid || root.child('shop_details/' + auth.uid).exists())"
+      }
+    },
+    
+    // Customer service requests
+    "customer_requests": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$requestId": {
+        ".read": "auth != null && (data.child('userId').val() === auth.uid || root.child('shop_details/' + auth.uid).exists() || root.child('mechanics/' + auth.uid).exists())",
+        ".write": "auth != null && (data.child('userId').val() === auth.uid || root.child('shop_details/' + auth.uid).exists() || root.child('mechanics/' + auth.uid).exists())"
+      }
+    },
+    
+    // Shop-specific requests (duplicate for faster queries)
+    "shop_requests": {
+      "$shopId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    
+    // Active jobs assigned to mechanics
+    "active_jobs": {
+      ".read": "auth != null",
+      "$mechanicId": {
+        ".write": "auth != null && (auth.uid === $mechanicId || root.child('shop_details/' + auth.uid).exists())",
+        ".read": "auth != null && (auth.uid === $mechanicId || root.child('shop_details/' + auth.uid).exists() || data.child(auth.uid).child('userId').val() === auth.uid)"
+      }
+    },
+    
+    // Job history (completed jobs)
+    "job_history": {
+      "$mechanicId": {
+        ".read": "auth != null && auth.uid === $mechanicId",
+        ".write": "auth != null && auth.uid === $mechanicId"
+      }
+    },
+    
+    // Completed jobs (alternative path)
+    "completed_jobs": {
+      "$mechanicId": {
+        ".read": "auth != null && auth.uid === $mechanicId",
+        ".write": "auth != null && auth.uid === $mechanicId"
+      }
+    },
+    
+    // Earnings and payments
+    "earnings": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // Reviews and ratings
+    "reviews": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "requests": {
+        "$requestId": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        }
+      },
+      "shops": {
+        "$shopId": {
+          "$requestId": {
+            ".read": "auth != null",
+            ".write": "auth != null"
+          }
+        }
+      },
+      "mechanics": {
+        "$mechanicId": {
+          "$requestId": {
+            ".read": "auth != null",
+            ".write": "auth != null"
+          }
+        }
+      }
+    },
+    
+    // ========== FIXED: PAYMENT SYSTEM ==========
+    "payments": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["requestId", "mechanicId", "status", "paidAt"],
+      
+      // Changed from $requestId to $paymentId since you're using generated payment IDs
+      "$paymentId": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        
+        // Validate payment structure - removed strict validation for paidBy
+        ".validate": "newData.hasChildren(['amount', 'paymentMethod', 'status', 'paidAt'])",
+        
+        "paymentId": {
+          ".validate": "newData.isString() && newData.val() === $paymentId"
+        },
+        
+        "requestId": {
+          ".validate": "newData.isString()"
+        },
+        
+        "customerId": {
+          ".validate": "newData.isString()"
+        },
+        
+        "customerName": {
+          ".validate": "newData.isString()"
+        },
+        
+        "customerPhone": {
+          ".validate": "newData.isString()"
+        },
+        
+        "mechanicId": {
+          ".validate": "newData.isString()"
+        },
+        
+        "mechanicName": {
+          ".validate": "newData.isString()"
+        },
+        
+        "shopId": {
+          ".validate": "newData.isString()"
+        },
+        
+        "amount": {
+          ".validate": "newData.isNumber() && newData.val() > 0"
+        },
+        
+        "paymentMethod": {
+          ".validate": "newData.isString() && newData.val().matches(/^(cash|upi)$/)"
+        },
+        
+        "method": {  // For backward compatibility
+          ".validate": "newData.isString()"
+        },
+        
+        "status": {
+          ".validate": "newData.isString() && newData.val().matches(/^(pending|completed|failed|refunded)$/)"
+        },
+        
+        "transactionId": {
+          ".validate": "newData.isString()"
+        },
+        
+        "paidAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+        
+        "confirmedByMechanic": {
+          ".validate": "newData.isBoolean()"
+        },
+        
+        "confirmedAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+        
+        "jobDetails": {
+          ".validate": "newData.hasChildren(['vehicleNumber'])",
+          
+          "vehicleNumber": { ".validate": "newData.isString()" },
+          "vehicleType": { ".validate": "newData.isString()" },
+          "serviceType": { ".validate": "newData.isString()" },
+          "address": { ".validate": "newData.isString()" },
+          "latitude": { ".validate": "newData.isNumber()" },
+          "longitude": { ".validate": "newData.isNumber()" }
+        },
+        
+        "verifiedBy": {
+          ".validate": "newData.isString()"
+        },
+        
+        "verifiedAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+        
+        "verifiedByName": {
+          ".validate": "newData.isString()"
+        },
+        
+        "verificationNotes": {
+          ".validate": "newData.isString()"
+        },
+        
+        "rejectionReason": {
+          ".validate": "newData.isString()"
+        },
+        
+        "createdAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        }
+      }
+    },
+    
+    // Request to payment mapping for quick lookup
+    "request_payments": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      
+      "$requestId": {
+        ".validate": "newData.isString()"  // Stores paymentId
+      }
+    },
+    
+    // Payment verification records
+    "payment_verifications": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["paymentId", "verifiedBy", "timestamp"],
+      
+      "$verificationId": {
+        ".validate": "newData.hasChildren(['paymentId', 'verifiedBy', 'timestamp', 'status'])",
+        
+        "paymentId": {
+          ".validate": "newData.isString()"
+        },
+        
+        "verifiedBy": {
+          ".validate": "newData.isString() && (newData.val() === auth.uid || root.child('shop_details/' + auth.uid).exists())"
+        },
+        
+        "timestamp": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+        
+        "status": {
+          ".validate": "newData.isString() && newData.val().matches(/^(verified|rejected)$/)"
+        },
+        
+        "notes": {
+          ".validate": "newData.isString()"
+        }
+      }
+    },
+    
+    // Payment methods configuration (admin settings)
+    "payment_methods": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('shop_details/' + auth.uid).exists()",
+      
+      "$shopId": {
+        ".validate": "newData.hasChildren(['upiId', 'bankDetails'])",
+        
+        "upiId": {
+          ".validate": "newData.isString()"
+        },
+        
+        "qrCode": {
+          ".validate": "newData.isString()"
+        },
+        
+        "bankDetails": {
+          "accountName": { ".validate": "newData.isString()" },
+          "accountNumber": { ".validate": "newData.isString()" },
+          "ifscCode": { ".validate": "newData.isString()" },
+          "bankName": { ".validate": "newData.isString()" }
+        },
+        
+        "cashAccepted": {
+          ".validate": "newData.isBoolean()"
+        },
+        
+        "updatedAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        }
+      }
+    },
+    // ========== END PAYMENT SYSTEM ==========
+    
+    // ========== REAL-TIME LOCATION TRACKING ==========
+    // Primary location storage for mechanics (real-time updates)
+    "mechanic_locations": {
+      ".read": "auth != null",
+      ".indexOn": ["mechanicId", "jobId", "timestamp", "online"],
+      
+      "$mechanicId": {
+        // Only the mechanic can write their own location
+        ".write": "auth != null && auth.uid === $mechanicId",
+        // Anyone authenticated can read location (customers need to see mechanic location)
+        ".read": "auth != null",
+        
+        // Validate location data structure
+        ".validate": "newData.hasChildren(['latitude', 'longitude', 'timestamp'])",
+        
+        "latitude": {
+          ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+        },
+        
+        "longitude": {
+          ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+        },
+        
+        "accuracy": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        
+        "timestamp": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+        
+        "mechanicId": {
+          ".validate": "newData.isString() && newData.val() === $mechanicId"
+        },
+        
+        "jobId": {
+          ".validate": "newData.isString()"
+        },
+        
+        "status": {
+          ".validate": "newData.isString()"
+        },
+        
+        "online": {
+          ".validate": "newData.isBoolean()"
+        },
+        
+        "lastPing": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        }
+      }
+    },
+    
+    // Location history for trip playback
+    "mechanic_location_history": {
+      ".read": "auth != null",
+      "$mechanicId": {
+        // Only the mechanic can write their history
+        ".write": "auth != null && auth.uid === $mechanicId",
+        // Mechanic and admin/shop can read history
+        ".read": "auth != null && (auth.uid === $mechanicId || root.child('shop_details/' + auth.uid).exists())",
+        
+        "$timestamp": {
+          ".validate": "newData.hasChildren(['latitude', 'longitude', 'timestamp'])",
+          
+          "latitude": {
+            ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+          },
+          
+          "longitude": {
+            ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+          },
+          
+          "timestamp": {
+            ".validate": "newData.isNumber() && newData.val() <= now"
+          },
+          
+          "accuracy": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          
+          "jobId": {
+            ".validate": "newData.isString()"
+          }
+        }
+      }
+    },
+    
+    // Public tracking IDs for sharing
+    "public_tracking": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      
+      "$trackingId": {
+        // Anyone with the tracking ID can read (for sharing)
+        ".read": "auth != null",
+        // Only the creator can write
+        ".write": "auth != null",
+        
+        // Validate structure
+        ".validate": "newData.hasChildren(['mechanicId', 'customerId', 'requestId', 'expiresAt'])",
+        
+        "mechanicId": { ".validate": "newData.isString()" },
+        "customerId": { ".validate": "newData.isString()" },
+        "requestId": { ".validate": "newData.isString()" },
+        "expiresAt": { ".validate": "newData.isNumber() && newData.val() > now" }
+      }
+    },
+    
+    // Job-specific tracking links
+    "job_tracking": {
+      "$requestId": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        
+        "mechanicId": { ".validate": "newData.isString()" },
+        "trackingId": { ".validate": "newData.isString()" },
+        "active": { ".validate": "newData.isBoolean()" },
+        "startedAt": { ".validate": "newData.isNumber()" },
+        "completedAt": { ".validate": "newData.isNumber()" }
+      }
+    },
+    // ========== END LOCATION TRACKING ==========
+    
+    // Shop mechanics relationship
+    "shop_mechanics": {
+      "$shopId": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('shop_details/' + auth.uid).exists()"
+      }
+    },
+    
+    // Admin messages/chat
+    "admin_messages": {
+      "$shopId": {
+        "$mechanicId": {
+          ".read": "auth != null && (auth.uid === $shopId || auth.uid === $mechanicId)",
+          ".write": "auth != null && (auth.uid === $shopId || auth.uid === $mechanicId)"
+        }
+      }
+    },
+    
+    // ========== CONNECTION REQUESTS ==========
+    "connection_requests": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["mechanicId", "adminId", "status"],
+      
+      "$requestId": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        
+        // Validate request structure
+        ".validate": "newData.hasChildren(['mechanicId', 'mechanicEmail', 'adminId', 'adminEmail', 'status', 'requestedAt'])",
+        
+        "mechanicId": { ".validate": "newData.isString()" },
+        "mechanicName": { ".validate": "newData.isString()" },
+        "mechanicEmail": { ".validate": "newData.isString()" },
+        "mechanicPhone": { ".validate": "newData.isString()" },
+        "adminId": { ".validate": "newData.isString()" },
+        "adminEmail": { ".validate": "newData.isString()" },
+        "status": { ".validate": "newData.isString() && newData.val().matches(/^(pending|accepted|rejected)$/)" },
+        "requestedAt": { ".validate": "newData.isNumber()" },
+        "processedAt": { ".validate": "newData.isNumber()" },
+        "processedBy": { ".validate": "newData.isString()" },
+        "expiresAt": { ".validate": "newData.isNumber()" }
+      }
+    },
+    // ========== END CONNECTION REQUESTS ==========
+    
+    // Notifications
+    "notifications": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      
+      "admin": {
+        "$notificationId": {
+          ".read": "auth != null && root.child('shop_details/' + auth.uid).exists()",
+          ".write": "auth != null"
+        }
+      },
+      
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null"
+      }
+    },
+    
+    // Admin settings
+    "admin_settings": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // Mechanic settings
+    "mechanic_settings": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    
+    // Tracked devices history
+    "tracked_devices": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null && auth.uid === $userId"
+      }
+    },
+    
+    // Customer favorites/bookmarks
+    "customer_favorites": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null && auth.uid === $userId"
+      }
+    },
+    
+    // Customer booking history
+    "customer_bookings": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null && auth.uid === $userId"
+      }
+    },
+    
+    // Analytics data
+    "analytics": {
+      "$shopId": {
+        ".read": "auth != null && auth.uid === $shopId",
+        ".write": "auth != null && auth.uid === $shopId"
+      }
+    }
+  }
+} if reequire then change it and give me full rules 
+
+and give me full mechanic and admin pannel code from start ..dont change my existing workable functionality/code/feature..give me full both code

@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OnRoadAssist - Mechanic Dashboard</title>
+    <link rel="stylesheet" href="./style/mechanic_panel.css">
+</head>
+
+<body>
+    <!-- Navigation Bar -->
+    <nav>
+        <div class="logo">OnRoadAssist Mechanic</div>
+        <div class="mechanic-info">
+            <div class="availability-toggle">
+                <span>Available</span>
+                <div class="toggle-switch active" id="availabilityToggle"></div>
+            </div>
+            <div class="mechanic-avatar"></div>
+            <span class="mechanic-name"></span>
+            <button class="btn-logout" onclick="window.location.href='index.html'">Logout</button>
+        </div>
+        <div class="hamburger" onclick="toggleSidebar()">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <ul class="sidebar-menu">
+                <li><a href="#" class="active" onclick="showSection('dashboard'); return false;"><span
+                            class="icon">📊</span> Dashboard</a></li>
+                <li><a href="#" onclick="showSection('assigned-jobs'); return false;"><span class="icon">📥</span>
+                        Assigned Jobs</a></li>
+                <li><a href="#" onclick="showSection('active-jobs'); return false;"><span class="icon">🚗</span> Active
+                        Jobs</a></li>
+                <li><a href="#" onclick="showSection('job-history'); return false;"><span class="icon">📋</span> Job
+                        History</a></li>
+                <li><a href="#" onclick="showSection('earnings'); return false;"><span class="icon">💰</span>
+                        Earnings</a></li>
+                <li><a href="#" onclick="showSection('profile'); return false;"><span class="icon">👤</span> My
+                        Profile</a></li>
+                <li><a href="#" onclick="showSection('reviews'); return false;"><span class="icon">⭐</span> Reviews</a>
+                </li>
+                <li><a href="#" onclick="showSection('settings'); return false;"><span class="icon">⚙️</span>
+                        Settings</a></li>
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Dashboard Section -->
+            <div id="dashboard" class="content-section active">
+                <h1 class="section-title">📊 Mechanic Dashboard</h1>
+
+                <!-- KPI Cards -->
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-icon active">🚗</div>
+                        <div class="kpi-content">
+                            <h3 id="kpi-activeJobs"></h3>
+                            <p>Active Jobs</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon pending">📥</div>
+                        <div class="kpi-content">
+                            <h3 id="kpi-assignedJobs"></h3>
+                            <p>Assigned Jobs</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon earnings">💰</div>
+                        <div class="kpi-content">
+                            <h3 id="kpi-todayEarnings"></h3>
+                            <p>Today's Earnings</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon rating">⭐</div>
+                        <div class="kpi-content">
+                            <h3 id="kpi-rating"></h3>
+                            <p>Average Rating</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Current Active Job -->
+                <h2 class="section-title">🚗 Current Active Job</h2>
+                <!-- kept an empty placeholder job-card node; JS will show / populate when data exists -->
+                <div class="job-card" id="currentActivePlaceholder" style="display:none;">
+                    <!-- content will be injected by JS -->
+                </div>
+
+                <!-- Assigned Jobs -->
+                <h2 class="section-title">📥 Recently Assigned Jobs</h2>
+                <div class="jobs-grid" id="assignedJobsList">
+                    <!-- populated by JS -->
+                </div>
+            </div>
+
+            <!-- Assigned Jobs Section -->
+            <div id="assigned-jobs" class="content-section">
+                <h1 class="section-title">📥 Manager Assigned Jobs</h1>
+                <div class="jobs-grid" id="assignedJobsFullList">
+                    <!-- populated by JS -->
+                </div>
+            </div>
+
+            <!-- Active Jobs Section -->
+            <div id="active-jobs" class="content-section">
+                <h1 class="section-title">🚗 Active Jobs</h1>
+                <div class="jobs-grid" id="activeJobsList">
+                    <!-- populated by JS -->
+                </div>
+            </div>
+            
+            
+
+            <!-- Job History Section -->
+            <div id="job-history" class="content-section">
+                <h1 class="section-title">📋 Job History</h1>
+                <div class="data-table" id="jobHistoryTableWrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Job ID</th>
+                                <th>Date</th>
+                                <th>Service</th>
+                                <th>Customer</th>
+                                <th>Amount</th>
+                                <th>Rating</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="jobHistoryBody">
+                            <!-- populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Earnings Section -->
+            <div id="earnings" class="content-section">
+                <h1 class="section-title">💰 Earnings</h1>
+
+                <div class="kpi-grid" style="margin-bottom: 2rem;">
+                    <div class="kpi-card">
+                        <div class="kpi-icon earnings">💵</div>
+                        <div class="kpi-content">
+                            <h3 id="totalEarnings"></h3>
+                            <p>Total Earnings</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon pending">⏳</div>
+                        <div class="kpi-content">
+                            <h3 id="pendingPayout"></h3>
+                            <p>Pending Payout</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon active">✓</div>
+                        <div class="kpi-content">
+                            <h3 id="receivedEarnings"></h3>
+                            <p>Received</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="data-table" id="earningsTableWrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Job ID</th>
+                                <th>Service</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="earningsBody">
+                            <!-- populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Profile Section -->
+            <div id="profile" class="content-section">
+                <h1 class="section-title">👤 My Profile</h1>
+                <div class="form-container" id="profileFormContainer">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Full Name</label>
+                            <input type="text" id="profileFullName" value="">
+                        </div>
+                        <div class="form-group">
+                            <label>Phone Number</label>
+                            <input type="tel" id="profilePhone" value="">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Email</label>
+                            <input type="email" id="profileEmail" value="">
+                        </div>
+                        <div class="form-group">
+                            <label>Experience (Years)</label>
+                            <input type="number" id="profileExperience" value="">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Specialization</label>
+                        <select multiple id="profileSpec" style="height: 100px;">
+                            <option value="towing">Towing Service</option>
+                            <option value="tyre">Tyre Replacement</option>
+                            <option value="fuel">Fuel Delivery</option>
+                            <option value="battery">Battery Jump Start</option>
+                            <option value="mechanic">Mechanical Repair</option>
+                        </select>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Vehicle Type</label>
+                            <select id="profileVehicleType">
+                                <option>Motorcycle</option>
+                                <option>Car/Van</option>
+                                <option>Tow Truck</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Vehicle Number</label>
+                            <input type="text" id="profileVehicleNumber" value="">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Current Location</label>
+                        <div class="map-container" id="profileMap">
+                            <!-- map / location will be injected by JS -->
+                        </div>
+                    </div>
+
+                    <div class="action-buttons">
+                        <button class="btn btn-accept" id="saveProfileBtn">✓ Save Profile</button>
+                        <button class="btn btn-view" id="connectAdminBtn">🔄 Connect to Admin</button>
+                    </div>
+
+                    <div style="margin-top:12px; color:#666; font-size:0.95rem;">
+                        <strong>Connected Admin:</strong> <span id="connectedAdminLabel">Not connected</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reviews Section -->
+            <div id="reviews" class="content-section">
+                <h1 class="section-title">⭐ Customer Reviews</h1>
+
+                <div class="kpi-grid" style="margin-bottom: 2rem;">
+                    <div class="kpi-card">
+                        <div class="kpi-icon rating">⭐</div>
+                        <div class="kpi-content">
+                            <h3 id="reviewsAvg"></h3>
+                            <p>Average Rating</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon active">💬</div>
+                        <div class="kpi-content">
+                            <h3 id="reviewsTotal"></h3>
+                            <p>Total Reviews</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="jobs-grid" id="reviewsList">
+                    <!-- populated by JS if needed -->
+                </div>
+            </div>
+
+            <!-- Settings Section -->
+            <div id="settings" class="content-section">
+                <h1 class="section-title">⚙️ Settings</h1>
+
+                <div class="form-container">
+                    <h3 style="color: #0066ff; margin-bottom: 1.5rem;">Account Settings</h3>
+
+                    <div class="form-group">
+                        <label>Current Password</label>
+                        <input type="password" placeholder="Enter current password" id="settingsCurrentPassword">
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>New Password</label>
+                            <input type="password" placeholder="Enter new password" id="settingsNewPassword">
+                        </div>
+                        <div class="form-group">
+                            <label>Confirm Password</label>
+                            <input type="password" placeholder="Confirm new password" id="settingsConfirmPassword">
+                        </div>
+                    </div>
+
+                    <h3 style="color: #0066ff; margin: 2rem 0 1.5rem;">Notification Preferences</h3>
+
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 0.5rem;">
+                            <input type="checkbox" checked style="width: auto;" id="notifyNewJob">
+                            <span>New job request notifications</span>
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 0.5rem;">
+                            <input type="checkbox" checked style="width: auto;" id="notifyStatus">
+                            <span>Job status updates</span>
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 0.5rem;">
+                            <input type="checkbox" checked style="width: auto;" id="notifyPayments">
+                            <span>Payment notifications</span>
+                        </label>
+                    </div>
+
+                    <div class="action-buttons">
+                        <button class="btn btn-accept" id="saveSettingsBtn">✓ Save Changes</button>
+                        <button class="btn btn-reject" id="cancelSettingsBtn">✗ Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Rejection Modal -->
+    <div class="modal-overlay" id="rejectionModal">
+        <div class="rejection-modal">
+            <h3>Reject Job Assignment</h3>
+            <p>You are about to reject job <strong id="rejectJobId">#REQ-0000</strong>. Please provide a reason for
+                rejection:</p>
+            <textarea class="reason-textarea" id="rejectionReason"
+                placeholder="Enter reason for rejecting this job assignment..."></textarea>
+            <div class="modal-actions">
+                <button class="btn btn-reject" id="submitRejectionBtn">Submit Rejection</button>
+                <button class="btn btn-view" id="cancelRejectionBtn">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/script/mechanic_panel.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+
+
+</body>
+
+</html>

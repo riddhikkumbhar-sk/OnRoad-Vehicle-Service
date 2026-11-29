@@ -1,0 +1,3744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>OnRoadAssist - Mechanic Dashboard</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    
+    <!-- Leaflet for Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.css" />
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * { 
+            margin: 0; 
+            padding: 0; 
+            box-sizing: border-box; 
+        }
+        
+        body { 
+            font-family: 'Segoe UI', sans-serif; 
+            background: #f8f9fa;
+            overflow-x: hidden;
+            width: 100%;
+        }
+        
+        nav {
+            background: linear-gradient(135deg, #0066ff 0%, #004acc 100%);
+            padding: 0.8rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: white;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        
+        .logo { 
+            font-size: 1.2rem; 
+            font-weight: bold; 
+            display: flex; 
+            align-items: center; 
+            gap: 0.3rem; 
+        }
+        
+        .mechanic-info { 
+            display: flex; 
+            align-items: center; 
+            gap: 0.5rem; 
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+        
+        .availability-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+            color: white;
+            font-size: 0.8rem;
+        }
+        
+        .toggle-switch {
+            width: 40px; 
+            height: 20px;
+            background: #ccc;
+            border-radius: 12px;
+            cursor: pointer;
+            position: relative;
+        }
+        .toggle-switch.active { background: #28a745; }
+        .toggle-switch::before {
+            content: '';
+            position: absolute;
+            width: 16px; 
+            height: 16px;
+            background: white;
+            border-radius: 50%;
+            top: 2px; 
+            left: 2px;
+            transition: left 0.3s;
+        }
+        .toggle-switch.active::before { left: 22px; }
+        
+        .mechanic-avatar {
+            width: 32px; 
+            height: 32px;
+            background: #ffd700;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #0066ff;
+            font-size: 0.9rem;
+        }
+        
+        .mechanic-name {
+            display: none;
+        }
+        
+        .btn-logout {
+            padding: 0.4rem 0.8rem;
+            border: 1.5px solid white;
+            border-radius: 20px;
+            background: transparent;
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.8rem;
+        }
+        
+        .dashboard-container { 
+            display: flex; 
+            min-height: calc(100vh - 60px);
+            position: relative;
+        }
+        
+        .sidebar {
+            width: 70px;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            overflow-y: auto;
+            position: sticky;
+            top: 60px;
+            height: calc(100vh - 60px);
+            transition: width 0.3s ease;
+            z-index: 90;
+        }
+        
+        .sidebar:hover {
+            width: 220px;
+        }
+        
+        .sidebar-menu { 
+            list-style: none; 
+            padding: 1rem 0;
+        }
+        
+        .sidebar-menu li { 
+            margin-bottom: 0.3rem; 
+        }
+        
+        .sidebar-menu a {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            padding: 0.8rem 1rem;
+            color: #666;
+            text-decoration: none;
+            font-weight: 500;
+            white-space: nowrap;
+            font-size: 0.9rem;
+        }
+        
+        .sidebar-menu a i {
+            font-size: 1.2rem;
+            min-width: 24px;
+        }
+        
+        .sidebar-menu a span {
+            display: none;
+        }
+        
+        .sidebar:hover .sidebar-menu a span {
+            display: inline;
+        }
+        
+        .sidebar-menu a:hover, .sidebar-menu a.active {
+            background: linear-gradient(135deg, #0066ff, #004acc);
+            color: white;
+            border-left: 4px solid #ffd700;
+        }
+        
+        .main-content { 
+            flex: 1; 
+            padding: 1rem; 
+            overflow-y: auto;
+            width: calc(100% - 70px);
+        }
+        
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 0.8rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .kpi-card {
+            background: white;
+            padding: 1rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+        
+        .kpi-icon {
+            font-size: 1.5rem;
+            width: 40px; 
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+        }
+        .kpi-icon.active { background: #d1ecf1; }
+        .kpi-icon.pending { background: #fff3cd; }
+        .kpi-icon.earnings { background: #d4edda; }
+        .kpi-icon.rating { background: #fff3cd; }
+        
+        .kpi-content h3 { 
+            font-size: 1.2rem; 
+            color: #0066ff; 
+        }
+        
+        .kpi-content p {
+            font-size: 0.8rem;
+        }
+        
+        .section-title {
+            font-size: 1.3rem;
+            color: #0066ff;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        
+        .jobs-grid { 
+            display: grid; 
+            gap: 1rem; 
+            margin-bottom: 1.5rem; 
+        }
+        
+        .job-card {
+            background: white;
+            padding: 1rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            border-left: 4px solid #0066ff;
+        }
+        
+        .job-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.8rem;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        
+        .job-id { 
+            font-weight: bold; 
+            color: #0066ff; 
+            font-size: 0.9rem; 
+            word-break: break-all;
+        }
+        
+        .status-badge {
+            padding: 0.2rem 0.8rem;
+            border-radius: 15px;
+            font-weight: 600;
+            font-size: 0.75rem;
+            white-space: nowrap;
+        }
+        
+        .job-details {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0.5rem;
+            margin-bottom: 0.8rem;
+        }
+        
+        .detail-item { 
+            display: flex; 
+            align-items: center; 
+            gap: 0.5rem; 
+            color: #666;
+            font-size: 0.9rem;
+            flex-wrap: wrap;
+        }
+        
+        .action-buttons { 
+            display: flex; 
+            gap: 0.5rem; 
+            flex-wrap: wrap; 
+        }
+        
+        .btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+        
+        .btn-primary { background: #0066ff; color: white; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-danger { background: #dc3545; color: white; }
+        .btn-warning { background: #ffc107; color: #333; }
+        .btn-info { background: #17a2b8; color: white; }
+        .btn-secondary { background: #6c757d; color: white; }
+        
+        .active-job-container {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        
+        .jobs-list-panel, .job-details-panel {
+            background: white;
+            border-radius: 15px;
+            padding: 1rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        .job-list-item {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 0.8rem;
+            margin-bottom: 0.8rem;
+            cursor: pointer;
+            border-left: 4px solid transparent;
+            font-size: 0.9rem;
+        }
+        
+        .job-list-item.selected {
+            border-left-color: #0066ff;
+            background: #e6f2ff;
+        }
+        
+        .customer-info-card {
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            padding: 1rem;
+            border-radius: 12px;
+            margin-bottom: 1rem;
+        }
+        
+        .customer-info-item {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            flex-wrap: wrap;
+        }
+        
+        .customer-info-label { 
+            font-weight: 600; 
+            color: #0066ff; 
+            min-width: 70px; 
+        }
+        
+        .vehicle-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem;
+            margin: 1rem 0;
+        }
+        
+        .vehicle-info-item {
+            background: #f8f9fa;
+            padding: 0.5rem;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .vehicle-info-item .value { 
+            font-weight: bold; 
+            color: #0066ff; 
+            font-size: 1rem; 
+        }
+        
+        .progress-steps {
+            display: flex;
+            justify-content: space-between;
+            position: relative;
+            margin: 1.5rem 0 0.5rem;
+            overflow-x: auto;
+            padding-bottom: 0.5rem;
+        }
+        
+        .step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 3;
+            background: white;
+            padding: 0 0.3rem;
+            min-width: 60px;
+        }
+        
+        .step-circle {
+            width: 28px; 
+            height: 28px;
+            border-radius: 50%;
+            background: #e0e0e0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            margin-bottom: 0.3rem;
+            font-size: 0.8rem;
+        }
+        
+        .step.active .step-circle {
+            background: #0066ff;
+            color: white;
+        }
+        
+        .step.completed .step-circle {
+            background: #28a745;
+            color: white;
+        }
+        
+        .step-label { 
+            font-size: 0.7rem; 
+            color: #666;
+            text-align: center;
+        }
+        
+        .tracking-map-container {
+            width: 100%;
+            height: 250px;
+            border-radius: 12px;
+            overflow: hidden;
+            margin: 1rem 0;
+        }
+        
+        #activeJobMap { 
+            width: 100%; 
+            height: 100%; 
+        }
+        
+        .tracking-legend {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            padding: 0.8rem;
+            background: #f8f9fa;
+            border-radius: 10px;
+            margin: 1rem 0;
+            flex-wrap: wrap;
+        }
+        
+        .tracking-stats {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0.5rem;
+            margin: 1rem 0;
+        }
+        
+        .tracking-stat {
+            background: white;
+            padding: 0.8rem;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        
+        .job-action-panel {
+            background: #f8f9fa;
+            padding: 1rem;
+            border-radius: 12px;
+            margin-top: 1rem;
+        }
+        
+        .job-actions { 
+            display: flex; 
+            gap: 0.5rem; 
+            flex-wrap: wrap; 
+        }
+        
+        .job-action-btn {
+            flex: 1 1 auto;
+            min-width: 120px;
+            padding: 0.8rem;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+        }
+        
+        .content-section { 
+            display: none; 
+        }
+        .content-section.active { 
+            display: block; 
+        }
+        
+        .toast {
+            position: fixed; 
+            top: 70px; 
+            right: 10px; 
+            left: 80px;
+            background: white; 
+            padding: 0.8rem 1rem;
+            border-radius: 10px; 
+            box-shadow: 0 5px 20px rgba(0,0,0,0.15);
+            display: flex; 
+            align-items: center; 
+            gap: 0.8rem;
+            z-index: 1001; 
+            transform: translateX(150%);
+            transition: transform 0.3s ease;
+            max-width: 300px;
+        }
+        .toast.show { 
+            transform: translateX(0); 
+        }
+        .toast.success { border-left: 4px solid #28a745; }
+        .toast.error { border-left: 4px solid #dc3545; }
+        .toast.info { border-left: 4px solid #0066ff; }
+        .toast.warning { border-left: 4px solid #ffc107; }
+        
+        .connection-status {
+            position: fixed;
+            top: 60px;
+            right: 10px;
+            padding: 0.3rem 0.8rem;
+            border-radius: 15px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            z-index: 1000;
+            display: none;
+        }
+        
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            padding: 1rem;
+        }
+        
+        .modal-overlay.active { display: flex; }
+        
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 2rem;
+            position: relative;
+            animation: slideUpModal 0.3s ease;
+        }
+        
+        @keyframes slideUpModal {
+            from { transform: translateY(40px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        .close-modal {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            font-size: 1.5rem;
+            cursor: pointer;
+            background: none;
+            border: none;
+            color: #666;
+        }
+        
+        .close-modal:hover { color: #0066ff; }
+        
+        .connect-modal {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 15px;
+            width: 100%;
+            max-width: 400px;
+        }
+        
+        .connect-modal h3 {
+            color: #0066ff;
+            margin-bottom: 1rem;
+            font-size: 1.2rem;
+        }
+        
+        .connect-modal .form-group {
+            margin-bottom: 1rem;
+        }
+        
+        .connect-modal label {
+            display: block;
+            margin-bottom: 0.3rem;
+            font-weight: 600;
+            color: #333;
+            font-size: 0.9rem;
+        }
+        
+        .connect-modal input {
+            width: 100%;
+            padding: 0.6rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+        
+        .connect-modal .modal-actions {
+            display: flex;
+            gap: 0.8rem;
+            margin-top: 1rem;
+            flex-wrap: wrap;
+        }
+        
+        .data-table {
+            background: white;
+            border-radius: 12px;
+            padding: 1rem;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            overflow-x: auto;
+        }
+        
+        .data-table table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        .data-table th, .data-table td {
+            padding: 0.6rem;
+            text-align: left;
+            border-bottom: 1px solid #dee2e6;
+            font-size: 0.85rem;
+        }
+        
+        .data-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #0066ff;
+        }
+        
+        .form-container {
+            background: white;
+            border-radius: 12px;
+            padding: 1rem;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 0.8rem;
+            flex-wrap: wrap;
+        }
+        
+        .form-group {
+            flex: 1 1 200px;
+            min-width: 150px;
+            margin-bottom: 0.8rem;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 0.2rem;
+            font-weight: 600;
+            color: #333;
+            font-size: 0.85rem;
+        }
+        
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+
+        /* Service chip checkboxes */
+        .service-chip { display:inline-flex; align-items:center; cursor:pointer; }
+        .service-chip input[type="checkbox"] { display:none; }
+        .service-chip span {
+            padding: 0.35rem 0.8rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #555;
+            background: #f8f9fa;
+            transition: all 0.18s ease;
+            white-space: nowrap;
+            user-select: none;
+        }
+        .service-chip input:checked + span {
+            background: #0066ff;
+            border-color: #0066ff;
+            color: white;
+            box-shadow: 0 2px 8px rgba(0,102,255,0.3);
+        }
+        .service-chip:hover span { border-color: #0066ff; color: #0066ff; }
+        
+        .loading-overlay {
+            position: fixed; 
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); 
+            display: none;
+            align-items: center; 
+            justify-content: center; 
+            z-index: 1002;
+            padding: 1rem;
+        }
+        
+        .loading-overlay.active { display: flex; }
+        
+        .spinner {
+            width: 40px; 
+            height: 40px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: #0066ff;
+            animation: spin 1s linear infinite;
+        }
+        
+        .loading-text { 
+            color: white; 
+            font-size: 0.9rem; 
+            text-align: center;
+            margin-top: 1rem;
+        }
+        
+        .review-card {
+            background: white; 
+            border-radius: 12px; 
+            padding: 1rem;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1); 
+            margin-bottom: 1rem;
+            border-left: 4px solid #ffc107;
+        }
+        
+        .reviews-summary { 
+            background: white; 
+            border-radius: 12px; 
+            padding: 1rem; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1); 
+            margin-bottom: 1.5rem; 
+            display: flex; 
+            align-items: center; 
+            gap: 1rem; 
+            flex-wrap: wrap;
+        }
+        
+        .review-avg { 
+            font-size: 2rem; 
+            font-weight: bold; 
+            color: #0066ff; 
+        }
+        
+        .tracking-status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.2rem 0.8rem;
+            border-radius: 15px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-left: 0.5rem;
+        }
+        
+        .tracking-status-badge.active {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .tracking-status-badge.inactive {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .pulse-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #28a745;
+            animation: pulse-dot 2s infinite;
+        }
+        
+        @keyframes pulse-dot {
+            0% { transform: scale(0.8); opacity: 0.8; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(0.8); opacity: 0.8; }
+        }
+        
+        @keyframes spin { 
+            to { transform: rotate(360deg); } 
+        }
+        
+        /* ===== PAYMENT STYLES ===== */
+        .payment-badge {
+            display: inline-block;
+            padding: 0.3rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        .payment-badge.pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .payment-badge.completed {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .payment-badge.failed {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .payment-details-box {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid #e0e0e0;
+        }
+        
+        .payment-detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .payment-detail-row:last-child {
+            border-bottom: none;
+        }
+        
+        .payment-detail-label {
+            font-weight: 600;
+            color: #666;
+        }
+        
+        .payment-detail-value {
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .tab-btn {
+            padding: 0.6rem 1rem;
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+        
+        .tab-btn.active {
+            border-bottom: 3px solid #0066ff;
+            color: #0066ff;
+        }
+        
+        .earnings-tab {
+            display: none;
+        }
+        
+        .earnings-tab.active {
+            display: block;
+        }
+        
+        .pending-payment-card {
+            background: white;
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            border-left: 4px solid #ffc107;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .pending-payment-card:hover {
+            transform: translateX(5px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        
+        .pending-payment-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.8rem;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        
+        .pending-payment-amount {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #28a745;
+        }
+        
+        .pending-payment-method {
+            background: #e6f2ff;
+            color: #0066ff;
+            padding: 0.2rem 0.6rem;
+            border-radius: 15px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        .verification-actions {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+        
+        /* ===== NEW: PAYMENT CONFIRMATION MODAL ===== */
+        .payment-option {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .payment-option:hover {
+            border-color: #0066ff;
+            background: #f0f7ff;
+        }
+        
+        .payment-option.selected {
+            border-color: #0066ff;
+            background: #e6f2ff;
+        }
+        
+        .payment-option-icon {
+            font-size: 2rem;
+            width: 48px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+        }
+        
+        .payment-option-icon.cash {
+            background: #d4edda;
+            color: #28a745;
+        }
+        
+        .payment-option-icon.upi {
+            background: #cce5ff;
+            color: #0066ff;
+        }
+        
+        .payment-option-content {
+            flex: 1;
+        }
+        
+        .payment-option-title {
+            font-weight: bold;
+            font-size: 1.1rem;
+            margin-bottom: 0.2rem;
+        }
+        
+        .payment-option-desc {
+            color: #666;
+            font-size: 0.85rem;
+        }
+        
+        .amount-input-group {
+            margin: 1.5rem 0;
+        }
+        
+        .amount-input-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .amount-input-wrapper {
+            display: flex;
+            align-items: center;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        
+        .amount-input-prefix {
+            background: #f8f9fa;
+            padding: 0.8rem 1rem;
+            font-weight: bold;
+            color: #0066ff;
+            border-right: 2px solid #e0e0e0;
+        }
+        
+        .amount-input-wrapper input {
+            flex: 1;
+            padding: 0.8rem 1rem;
+            border: none;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+        
+        .amount-input-wrapper input:focus {
+            outline: none;
+        }
+        
+        .transaction-id-group {
+            margin: 1rem 0;
+            display: none;
+        }
+        
+        .transaction-id-group.visible {
+            display: block;
+        }
+        
+        .transaction-id-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .transaction-id-group input {
+            width: 100%;
+            padding: 0.8rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 0.95rem;
+        }
+        
+        .modal-divider {
+            margin: 1.5rem 0;
+            border-top: 1px dashed #e0e0e0;
+        }
+        
+        .job-summary-box {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .job-summary-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+        }
+        
+        .job-summary-label {
+            color: #666;
+        }
+        
+        .job-summary-value {
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .payment-confirm-actions {
+            display: flex;
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+        
+        .payment-confirm-actions button {
+            flex: 1;
+            padding: 1rem;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        
+        .btn-confirm-payment {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-cancel-payment {
+            background: #f8f9fa;
+            color: #666;
+            border: 2px solid #e0e0e0;
+        }
+        
+        .btn-cancel-payment:hover {
+            background: #e9ecef;
+        }
+        
+        /* Tablet and larger screens */
+        @media (min-width: 768px) {
+            nav {
+                padding: 1rem 2rem;
+            }
+            
+            .logo {
+                font-size: 1.5rem;
+            }
+            
+            .mechanic-name {
+                display: inline;
+            }
+            
+            .sidebar {
+                width: 220px;
+            }
+            
+            .sidebar-menu a span {
+                display: inline;
+            }
+            
+            .main-content {
+                padding: 2rem;
+                width: calc(100% - 220px);
+            }
+            
+            .kpi-grid {
+                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+                gap: 1.5rem;
+            }
+            
+            .kpi-card {
+                padding: 1.5rem;
+            }
+            
+            .job-details {
+                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            }
+            
+            .active-job-container {
+                grid-template-columns: 1fr 1.5fr;
+            }
+            
+            .tracking-stats {
+                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            }
+            
+            .toast {
+                left: auto;
+                right: 20px;
+                min-width: 300px;
+            }
+            
+            .form-row {
+                gap: 1.5rem;
+            }
+        }
+        
+        /* Small phones */
+        @media (max-width: 480px) {
+            .logo {
+                font-size: 1rem;
+            }
+            
+            .mechanic-info {
+                gap: 0.3rem;
+            }
+            
+            .availability-toggle span {
+                display: none;
+            }
+            
+            .btn-logout {
+                padding: 0.3rem 0.6rem;
+                font-size: 0.75rem;
+            }
+            
+            .kpi-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .section-title {
+                font-size: 1.2rem;
+            }
+            
+            .job-action-btn {
+                min-width: 100%;
+            }
+            
+            .verification-actions {
+                flex-direction: column;
+            }
+            
+            .payment-confirm-actions {
+                flex-direction: column;
+            }
+        }
+        
+        /* Landscape mode */
+        @media (max-height: 600px) and (orientation: landscape) {
+            .sidebar {
+                height: auto;
+                position: relative;
+                top: 0;
+            }
+            
+            .tracking-map-container {
+                height: 180px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="connection-status" id="connectionStatus">Online</div>
+    
+    <nav>
+        <div class="logo">🔧 OnRoadAssist</div>
+        <div class="mechanic-info">
+            <div class="availability-toggle">
+                <span>Available</span>
+                <div class="toggle-switch active" id="availabilityToggle"></div>
+            </div>
+            <div class="mechanic-avatar" id="mechanicAvatar">M</div>
+            <span class="mechanic-name" id="mechanicName">Loading...</span>
+            <button class="btn-logout" onclick="logout()">Logout</button>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <aside class="sidebar" id="sidebar">
+            <ul class="sidebar-menu">
+                <li><a href="#" class="active" onclick="showSection('dashboard'); return false;"><i class="fas fa-tachometer-alt"></i><span> Dashboard</span></a></li>
+                <li><a href="#" onclick="showSection('assigned-jobs'); return false;"><i class="fas fa-inbox"></i><span> Assigned Jobs</span></a></li>
+                <li><a href="#" onclick="showSection('active-jobs'); return false;"><i class="fas fa-car"></i><span> Active Jobs</span></a></li>
+                <li><a href="#" onclick="showSection('my-reviews'); return false;"><i class="fas fa-star"></i><span> My Reviews</span></a></li>
+                <li><a href="#" onclick="showSection('job-history'); return false;"><i class="fas fa-history"></i><span> Job History</span></a></li>
+                <li><a href="#" onclick="showSection('earnings'); return false;"><i class="fas fa-coins"></i><span> Earnings</span></a></li>
+                <li><a href="#" onclick="showSection('salary'); return false;"><i class="fas fa-wallet"></i><span> My Salary</span></a></li>
+                <li><a href="#" onclick="showSection('profile'); return false;"><i class="fas fa-user-cog"></i><span> My Profile</span></a></li>
+            </ul>
+        </aside>
+
+        <main class="main-content">
+            <!-- Dashboard -->
+            <div id="dashboard" class="content-section active">
+                <h1 class="section-title"><i class="fas fa-tachometer-alt"></i> Dashboard</h1>
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-icon pending"><i class="fas fa-inbox"></i></div>
+                        <div class="kpi-content">
+                            <h3 id="kpi-assigned">0</h3>
+                            <p>Assigned Jobs</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon active"><i class="fas fa-car"></i></div>
+                        <div class="kpi-content">
+                            <h3 id="kpi-active">0</h3>
+                            <p>Active Jobs</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon earnings"><i class="fas fa-credit-card"></i></div>
+                        <div class="kpi-content">
+                            <h3 id="pendingPaymentsKPI">0</h3>
+                            <p>Pending Payments</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon earnings"><i class="fas fa-location-dot"></i></div>
+                        <div class="kpi-content">
+                            <h3 id="trackingStatus">Inactive</h3>
+                            <p>Location Tracking</p>
+                        </div>
+                    </div>
+                </div>
+                <h2 class="section-title"><i class="fas fa-inbox"></i> Recent Assigned Jobs</h2>
+                <div class="jobs-grid" id="assignedJobsList"></div>
+            </div>
+
+            <!-- Assigned Jobs Full List -->
+            <div id="assigned-jobs" class="content-section">
+                <h1 class="section-title"><i class="fas fa-inbox"></i> All Assigned Jobs</h1>
+                <div class="jobs-grid" id="assignedJobsFullList"></div>
+            </div>
+
+            <!-- Active Jobs with Integrated Tracking -->
+            <div id="active-jobs" class="content-section">
+                <h1 class="section-title">
+                    <i class="fas fa-car"></i> Active Jobs
+                    <span id="activeTrackingStatus" class="tracking-status-badge inactive">
+                        <span class="pulse-dot" style="display:none;"></span> Tracking Inactive
+                    </span>
+                </h1>
+                
+                <div class="active-job-container">
+                    <div class="jobs-list-panel">
+                        <div class="jobs-list-header">
+                            <h3>Your Active Jobs</h3>
+                            <span class="jobs-count" id="activeJobsCount">0</span>
+                        </div>
+                        <div id="activeJobsList" class="jobs-list"></div>
+                    </div>
+                    
+                    <div class="job-details-panel" id="jobDetailsPanel" style="display:none;">
+                        <h3 id="selectedJobTitle">Job Details</h3>
+                        
+                        <div class="customer-info-card" id="customerInfoCard"></div>
+                        
+                        <div class="vehicle-info" id="vehicleInfo"></div>
+                        
+                        <div id="problemDescription" class="detail-item" style="margin-bottom: 1rem;"></div>
+                        
+                        <div class="job-progress" id="jobProgress"></div>
+                        
+                        <h4>
+                            <i class="fas fa-map-marked-alt"></i> Live Tracking
+                            <button class="btn btn-primary" id="toggleTrackingBtn" onclick="toggleTracking()" style="margin-left: 0.5rem;">
+                                <i class="fas fa-play"></i> Start
+                            </button>
+                        </h4>
+                        
+                        <div class="tracking-map-container">
+                            <div id="activeJobMap"></div>
+                        </div>
+                        
+                        <div class="tracking-legend">
+                            <div class="legend-item"><div class="legend-dot mechanic"></div> You</div>
+                            <div class="legend-item"><div class="legend-dot customer"></div> Customer</div>
+                            <div class="legend-item"><div class="legend-dot route"></div> Route</div>
+                        </div>
+                        
+                        <div class="tracking-stats">
+                            <div class="tracking-stat">
+                                <h4>Distance</h4>
+                                <p id="distanceToCustomer">-</p>
+                            </div>
+                            <div class="tracking-stat">
+                                <h4>ETA</h4>
+                                <p id="etaToCustomer">-</p>
+                            </div>
+                            <div class="tracking-stat">
+                                <h4>Last Update</h4>
+                                <p id="lastLocationUpdate">-</p>
+                            </div>
+                        </div>
+                        
+                        <div class="job-action-panel">
+                            <div class="job-action-header">
+                                <h4>Job Controls</h4>
+                                <span id="currentJobStatus" class="status-badge">Pending</span>
+                            </div>
+                            <div class="job-actions" id="jobActions"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- My Reviews -->
+            <div id="my-reviews" class="content-section">
+                <h1 class="section-title"><i class="fas fa-star"></i> My Reviews</h1>
+                <div class="reviews-summary" id="mechReviewsSummary">
+                    <div class="kpi-icon"><i class="fas fa-star" style="color:#ffc107;font-size:2rem;"></i></div>
+                    <div>
+                        <div class="review-avg" id="mechAvgRating">-</div>
+                        <div style="color:#666;">Average Rating</div>
+                        <div style="color:#999;font-size:0.85rem;" id="mechTotalReviews">No reviews yet</div>
+                    </div>
+                </div>
+                <div id="mechReviewsList"><div style="text-align:center;padding:2rem;color:#666;">Loading reviews...</div></div>
+            </div>
+
+            <!-- Job History -->
+            <div id="job-history" class="content-section">
+                <h1 class="section-title"><i class="fas fa-history"></i> Job History</h1>
+
+                <!-- Stats Cards — job counts only, no money -->
+                <div class="kpi-grid" style="margin-bottom:1.5rem;">
+                    <div class="kpi-card">
+                        <div class="kpi-icon" style="background:#e8f5e9;color:#2e7d32;"><i class="fas fa-sun"></i></div>
+                        <div class="kpi-content">
+                            <h3 id="histStatToday">0</h3>
+                            <p>Today's Jobs</p>
+                            <small id="histLabelToday" style="color:#999;font-size:0.72rem;"></small>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon" style="background:#e3f2fd;color:#1565c0;"><i class="fas fa-calendar-week"></i></div>
+                        <div class="kpi-content">
+                            <h3 id="histStatWeekly">0</h3>
+                            <p>This Week</p>
+                            <small id="histLabelWeekly" style="color:#999;font-size:0.72rem;"></small>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon" style="background:#fff3e0;color:#e65100;"><i class="fas fa-calendar-alt"></i></div>
+                        <div class="kpi-content">
+                            <h3 id="histStatMonthly">0</h3>
+                            <p>This Month</p>
+                            <small id="histLabelMonthly" style="color:#999;font-size:0.72rem;"></small>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon earnings"><i class="fas fa-check-double"></i></div>
+                        <div class="kpi-content">
+                            <h3 id="histStatTotal">0</h3>
+                            <p>Total Completed</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon" style="background:#fce4ec;color:#c62828;"><i class="fas fa-ban"></i></div>
+                        <div class="kpi-content">
+                            <h3 id="histStatCancelled">0</h3>
+                            <p>Cancelled (Total)</p>
+                            <small id="histCancelledSub" style="color:#999;font-size:0.7rem;"></small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="data-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Job ID</th>
+                                <th>Date</th>
+                                <th>Customer</th>
+                                <th>Vehicle</th>
+                                <th>Amount</th>
+                                <th>Rating</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="jobHistoryBody">
+                            <tr><td colspan="7" style="text-align:center;">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Earnings with Payment Verification -->
+            <div id="earnings" class="content-section">
+                <h1 class="section-title"><i class="fas fa-coins"></i> Earnings</h1>
+                
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-icon earnings">💵</div>
+                        <div class="kpi-content">
+                            <h3 id="totalEarnings">₹0</h3>
+                            <p>Total Earnings</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon pending">⏳</div>
+                        <div class="kpi-content">
+                            <h3 id="pendingPayout">₹0</h3>
+                            <p>Pending Payout</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon active">✓</div>
+                        <div class="kpi-content">
+                            <h3 id="receivedEarnings">₹0</h3>
+                            <p>Received</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Payment Verification Tabs -->
+                <div style="margin-bottom: 1.5rem;">
+                    <div style="display: flex; gap: 0.5rem; border-bottom: 2px solid #e0e0e0; margin-bottom: 1rem; overflow-x: auto;">
+                        <button class="tab-btn active" onclick="showEarningsTab('history')">
+                            <i class="fas fa-history"></i> Transaction History
+                        </button>
+                        <button class="tab-btn" onclick="showEarningsTab('pending')">
+                            <i class="fas fa-clock"></i> Pending Payments 
+                            <span id="pendingPaymentsCount" style="background: #ffc107; color: #333; padding: 0.2rem 0.5rem; border-radius: 12px; font-size: 0.7rem; margin-left: 0.3rem;">0</span>
+                        </button>
+                    </div>
+                    
+                    <div id="earningsHistoryTab" class="earnings-tab active">
+                        <div class="data-table">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Job ID</th>
+                                        <th>Service</th>
+                                        <th>Amount</th>
+                                        <th>Payment Method</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="earningsBody">
+                                    <tr><td colspan="6" style="text-align:center;">Earnings data will appear here</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <div id="pendingPaymentsTab" class="earnings-tab">
+                        <div id="pendingPaymentsList" style="display: flex; flex-direction: column; gap: 1rem;">
+                            <!-- Pending payments will be loaded here -->
+                            <div style="text-align: center; padding: 2rem; background: white; border-radius: 12px; color: #666;">
+                                <i class="fas fa-check-circle" style="font-size: 2rem; color: #28a745; margin-bottom: 1rem;"></i>
+                                <p>No pending payments</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- My Salary -->
+            <div id="salary" class="content-section">
+                <h1 class="section-title"><i class="fas fa-wallet"></i> My Salary</h1>
+
+                <!-- Salary Summary Cards -->
+                <div class="kpi-grid" style="margin-bottom:1.5rem;">
+                    <div class="kpi-card">
+                        <div class="kpi-icon earnings"><i class="fas fa-rupee-sign"></i></div>
+                        <div class="kpi-content">
+                            <h3 id="salaryTotalReceived">₹0</h3>
+                            <p>Total Received</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon" style="background:#e3f2fd;color:#1565c0;"><i class="fas fa-calendar-alt"></i></div>
+                        <div class="kpi-content">
+                            <h3 id="salaryThisMonth">₹0</h3>
+                            <p>This Month</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon" style="background:#fff3e0;color:#e65100;"><i class="fas fa-history"></i></div>
+                        <div class="kpi-content">
+                            <h3 id="salaryLastPaid">-</h3>
+                            <p>Last Payment</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon" style="background:#e8f5e9;color:#2e7d32;"><i class="fas fa-check-circle"></i></div>
+                        <div class="kpi-content">
+                            <h3 id="salaryTotalCount">0</h3>
+                            <p>Payments Made</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Salary History Table -->
+                <div style="background:white;border-radius:16px;padding:1.5rem;box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                    <h3 style="margin-bottom:1rem;color:#333;display:flex;align-items:center;gap:0.5rem;"><i class="fas fa-list-alt" style="color:#0066ff;"></i> Salary Payment History</h3>
+                    <div class="data-table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Amount</th>
+                                    <th>Period</th>
+                                    <th>Method</th>
+                                    <th>Note</th>
+                                    <th>Paid By</th>
+                                </tr>
+                            </thead>
+                            <tbody id="salaryHistoryBody">
+                                <tr><td colspan="6" style="text-align:center;padding:2rem;color:#888;">Loading salary records...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- My Profile -->
+            <div id="profile" class="content-section">
+                <h1 class="section-title"><i class="fas fa-user-cog"></i> My Profile</h1>
+                <div class="form-container">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Full Name</label>
+                            <input type="text" id="profileFullName" placeholder="John Doe">
+                        </div>
+                        <div class="form-group">
+                            <label>Phone</label>
+                            <input type="tel" id="profilePhone" placeholder="9876543210">
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Email</label>
+                            <input type="email" id="profileEmail" placeholder="mechanic@example.com">
+                        </div>
+                        <div class="form-group">
+                            <label>Experience (Years)</label>
+                            <input type="number" id="profileExperience" placeholder="5">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Services I Offer</label>
+                        <div id="mechServicesChips" style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.4rem;">
+                            <label class="service-chip"><input type="checkbox" value="towing"><span>🚗 Towing</span></label>
+                            <label class="service-chip"><input type="checkbox" value="tyre"><span>🛞 Tyre Replacement</span></label>
+                            <label class="service-chip"><input type="checkbox" value="fuel"><span>⛽ Fuel Delivery</span></label>
+                            <label class="service-chip"><input type="checkbox" value="battery"><span>🔋 Battery Jump Start</span></label>
+                            <label class="service-chip"><input type="checkbox" value="mechanic"><span>🧰 Mechanical Repair</span></label>
+                            <label class="service-chip"><input type="checkbox" value="diagnostics"><span>🔍 Diagnostics</span></label>
+                            <label class="service-chip"><input type="checkbox" value="roadside"><span>🛟 Roadside Assist</span></label>
+                            <label class="service-chip"><input type="checkbox" value="lockout"><span>🔑 Lockout Service</span></label>
+                            <label class="service-chip"><input type="checkbox" value="ac_repair"><span>❄️ AC Repair</span></label>
+                            <label class="service-chip"><input type="checkbox" value="oil_change"><span>🛢️ Oil Change</span></label>
+                        </div>
+                        <small style="color:#888;display:block;margin-top:0.4rem;">Select all services you can provide</small>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Vehicle Type</label>
+                            <select id="profileVehicleType">
+                                <option>Motorcycle</option>
+                                <option selected>Car/Van</option>
+                                <option>Tow Truck</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Vehicle Number</label>
+                            <input type="text" id="profileVehicleNumber" placeholder="MH01AB1234">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Current Location (lat,lng)</label>
+                        <input type="text" id="profileLocation" placeholder="19.0760,72.8777">
+                    </div>
+                    
+                    <div class="action-buttons" style="margin-top:1.5rem;">
+                        <button class="btn btn-primary" id="saveProfileBtn">✓ Save Profile</button>
+                        <button class="btn btn-success" id="connectToAdminBtn">🔌 Connect to Admin</button>
+                    </div>
+                    
+                    <div style="margin-top:12px; padding: 0.8rem; background: #f8f9fa; border-radius: 8px; font-size:0.9rem;">
+                        <strong>Connection Status:</strong> 
+                        <span id="connectionStatusLabel">Not connected</span>
+                        <span id="connectionRequestStatus" style="display: none;"></span>
+                    </div>
+                    
+                    <div id="adminInfo" style="margin-top:8px; color:#666; display:none; font-size:0.85rem;">
+                        <strong>Connected Admin:</strong> <span id="connectedAdminLabel">-</span><br>
+                        <small id="connectedSince">-</small>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Connect to Admin Modal -->
+    <div class="modal-overlay" id="connectAdminModal">
+        <div class="connect-modal">
+            <h3><i class="fas fa-plug"></i> Connect to Admin</h3>
+            <div class="form-group">
+                <label>Admin Email Address</label>
+                <input type="email" id="adminEmailInput" placeholder="admin@example.com" required>
+                <small style="color:#666;">Enter the email of the admin you want to connect with</small>
+            </div>
+            
+            <div id="connectionRequestStatusModal" class="request-status"></div>
+            
+            <div class="modal-actions">
+                <button class="btn btn-primary" onclick="sendConnectionRequest()">
+                    <i class="fas fa-paper-plane"></i> Send Request
+                </button>
+                <button class="btn btn-secondary" onclick="closeConnectModal()">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== NEW: PAYMENT CONFIRMATION MODAL ===== -->
+    <div class="modal-overlay" id="paymentConfirmationModal">
+        <div class="modal-content">
+            <button class="close-modal" onclick="closePaymentConfirmationModal()">&times;</button>
+            
+            <div style="text-align: center; margin-bottom: 1.5rem;">
+                <i class="fas fa-credit-card" style="font-size: 3rem; color: #0066ff; margin-bottom: 1rem;"></i>
+                <h2 style="color: #333;">Confirm Payment</h2>
+                <p style="color: #666;">Select payment method and enter amount received</p>
+            </div>
+            
+            <div class="job-summary-box" id="paymentJobSummary">
+                <!-- Job summary will be populated here -->
+            </div>
+            
+            <div style="margin: 1.5rem 0;">
+                <h3 style="color: #0066ff; margin-bottom: 1rem; font-size: 1rem;">Select Payment Method</h3>
+                
+                <div class="payment-option" id="paymentOptionCash" onclick="selectPaymentMethod('cash')">
+                    <div class="payment-option-icon cash">
+                        <i class="fas fa-money-bill-wave"></i>
+                    </div>
+                    <div class="payment-option-content">
+                        <div class="payment-option-title">Cash Payment</div>
+                        <div class="payment-option-desc">Customer paid in cash</div>
+                    </div>
+                    <i class="fas fa-check-circle" style="color: #0066ff; font-size: 1.5rem; display: none;" id="cashSelectedIcon"></i>
+                </div>
+                
+                <div class="payment-option" id="paymentOptionUpi" onclick="selectPaymentMethod('upi')">
+                    <div class="payment-option-icon upi">
+                        <i class="fas fa-mobile-alt"></i>
+                    </div>
+                    <div class="payment-option-content">
+                        <div class="payment-option-title">UPI / Online Payment</div>
+                        <div class="payment-option-desc">Customer paid via UPI, card, or net banking</div>
+                    </div>
+                    <i class="fas fa-check-circle" style="color: #0066ff; font-size: 1.5rem; display: none;" id="upiSelectedIcon"></i>
+                </div>
+            </div>
+            
+            <div class="amount-input-group">
+                <label><i class="fas fa-rupee-sign"></i> Enter Amount Received</label>
+                <div class="amount-input-wrapper">
+                    <span class="amount-input-prefix">₹</span>
+                    <input type="number" id="paymentAmount" placeholder="0.00" min="1" step="1">
+                </div>
+                <small style="color: #666; margin-top: 0.3rem; display: block;">Enter the exact amount received from customer</small>
+            </div>
+            
+            <div class="transaction-id-group" id="transactionIdGroup">
+                <label><i class="fas fa-hashtag"></i> Transaction ID / UPI Reference</label>
+                <input type="text" id="transactionId" placeholder="Enter transaction ID or UPI reference (optional for cash)">
+            </div>
+            
+            <div class="modal-divider"></div>
+            
+            <div class="payment-confirm-actions">
+                <button class="btn-cancel-payment" onclick="closePaymentConfirmationModal()">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+                <button class="btn-confirm-payment" onclick="confirmPayment()">
+                    <i class="fas fa-check"></i> Confirm Payment
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== EXISTING: PAYMENT VERIFICATION MODAL ===== -->
+    <div class="modal-overlay" id="paymentVerificationModal">
+        <div class="modal-content">
+            <button class="close-modal" onclick="closePaymentVerificationModal()">&times;</button>
+            
+            <div style="text-align: center; margin-bottom: 1.5rem;">
+                <i class="fas fa-check-circle" style="font-size: 3rem; color: #28a745; margin-bottom: 1rem;"></i>
+                <h2 style="color: #333;">Verify Payment</h2>
+                <p style="color: #666;">Confirm that you have received the payment from customer</p>
+            </div>
+            
+            <div id="verificationJobSummary" style="background: #f8f9fa; padding: 1rem; border-radius: 10px; margin-bottom: 1.5rem;">
+                <!-- Job summary will be populated here -->
+            </div>
+            
+            <div class="payment-details-box" id="paymentDetailsForVerification">
+                <!-- Payment details will be populated here -->
+            </div>
+            
+            <div class="form-group" style="margin-top: 1.5rem;">
+                <label for="verificationNotes">Notes (optional)</label>
+                <textarea id="verificationNotes" rows="3" placeholder="Add any notes about the payment..." style="width: 100%; padding: 0.8rem; border: 2px solid #e0e0e0; border-radius: 8px;"></textarea>
+            </div>
+            
+            <div class="verification-actions">
+                <button class="btn btn-danger" onclick="rejectPayment()" style="flex: 1;">
+                    <i class="fas fa-times"></i> Reject
+                </button>
+                <button class="btn btn-success" onclick="verifyPayment()" style="flex: 1;">
+                    <i class="fas fa-check"></i> Verify & Complete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">
+        <i class="fas fa-check-circle"></i>
+        <div>
+            <strong id="toastTitle"></strong>
+            <p id="toastMessage"></p>
+        </div>
+    </div>
+    
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loadingText">Loading...</div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.js"></script>
+    
+    <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCPs_NSfQvk7AkHXBqHlHxLN2L8tMQCmnM",
+            authDomain: "onroadassest.firebaseapp.com",
+            databaseURL: "https://onroadassest-default-rtdb.firebaseio.com",
+            projectId: "onroadassest",
+            storageBucket: "onroadassest.firebasestorage.app",
+            messagingSenderId: "894270726321",
+            appId: "1:894270726321:web:39ed2c38dd69449f6d0290"
+        };
+
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+
+        // Global Variables
+        let mechanicUid = null;
+        let mechanicData = null;
+        let activeJobs = {};
+        let selectedJob = null;
+        let activeJobMap = null;
+        let mechanicMarker = null;
+        let customerMarker = null;
+        let routingControl = null;
+        let lastMechanicLocation = null;
+        let lastSelectedJobId = null;
+
+        // Location Tracking Variables
+        let locationWatchId = null;
+        let isTrackingActive = false;
+        let locationUpdateInterval = null;
+        let currentTrackingJobId = null;
+
+        // ===== NEW PAYMENT VARIABLES =====
+        let pendingPayments = [];
+        let paymentsListener = null;
+        let currentPaymentForVerification = null;
+        
+        // ===== NEW: PAYMENT CONFIRMATION VARIABLES =====
+        let selectedPaymentMethod = null;
+        let currentJobForPayment = null;
+
+        // DOM Elements
+        const toast = document.getElementById('toast');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const loadingText = document.getElementById('loadingText');
+
+        // Initialize on Auth State Change
+        document.addEventListener('DOMContentLoaded', () => {
+            auth.onAuthStateChanged(user => {
+                if (!user) { 
+                    window.location.href = 'login.html'; 
+                    return; 
+                }
+                mechanicUid = user.uid;
+                
+                // Check and create user record in database
+                checkAndCreateUserRecord(user);
+                
+                loadMechanicProfile();
+                loadJobs();
+                setupListeners();
+                initMap();
+                loadMyReviews();
+                loadJobHistory();
+                loadEarnings();
+                loadPendingPayments();
+                loadProfileData();
+                checkConnectionStatus();
+                checkConnectionRequestStatus();
+            });
+        });
+
+        // NEW FUNCTION: Check and create user record in database
+        function checkAndCreateUserRecord(user) {
+            const userRef = db.ref('users/' + user.uid);
+            
+            userRef.once('value').then(snapshot => {
+                if (!snapshot.exists()) {
+                    // User doesn't exist in database, create record
+                    const userData = {
+                        uid: user.uid,
+                        email: user.email,
+                        name: user.displayName || 'Mechanic',
+                        role: 'mechanic',
+                        createdAt: Date.now(),
+                        lastLogin: Date.now(),
+                        isActive: true
+                    };
+                    
+                    return userRef.set(userData);
+                } else {
+                    // Update last login
+                    return userRef.update({ lastLogin: Date.now() });
+                }
+            }).then(() => {
+                console.log('User record verified/created successfully');
+            }).catch(err => {
+                console.error('Error checking/creating user record:', err);
+            });
+        }
+
+        function setupListeners() {
+            document.getElementById('availabilityToggle').onclick = toggleAvailability;
+            document.getElementById('saveProfileBtn').onclick = saveProfile;
+            document.getElementById('connectToAdminBtn').onclick = openConnectModal;
+            
+            // Connection status monitoring
+            const connectedRef = db.ref('.info/connected');
+            connectedRef.on('value', (snap) => {
+                const status = document.getElementById('connectionStatus');
+                if (snap.val() === true) {
+                    status.className = 'connection-status online';
+                    status.textContent = 'Online';
+                    status.style.display = 'block';
+                } else {
+                    status.className = 'connection-status offline';
+                    status.textContent = 'Offline - Reconnecting...';
+                    status.style.display = 'block';
+                }
+            });
+        }
+
+        // ===== ADMIN CONNECTION FUNCTIONS =====
+        function openConnectModal() {
+            document.getElementById('connectAdminModal').style.display = 'flex';
+            document.getElementById('adminEmailInput').value = '';
+            document.getElementById('connectionRequestStatusModal').style.display = 'none';
+        }
+
+        function closeConnectModal() {
+            document.getElementById('connectAdminModal').style.display = 'none';
+        }
+
+        function sendConnectionRequest() {
+            const adminEmail = document.getElementById('adminEmailInput').value.trim();
+            
+            if (!adminEmail) {
+                showToast('error', 'Error', 'Please enter an admin email');
+                return;
+            }
+            
+            if (!isValidEmail(adminEmail)) {
+                showToast('error', 'Error', 'Please enter a valid email address');
+                return;
+            }
+            
+            showLoading('Sending request...');
+            
+            // First, find the admin UID by email
+            db.ref('users').orderByChild('email').equalTo(adminEmail).once('value')
+                .then(snapshot => {
+                    let adminUid = null;
+                    let adminData = null;
+                    
+                    snapshot.forEach(child => {
+                        const user = child.val();
+                        if (user.role === 'admin') {
+                            adminUid = child.key;
+                            adminData = user;
+                        }
+                    });
+                    
+                    if (!adminUid) {
+                        throw new Error('No admin found with this email address');
+                    }
+                    
+                    // Check if already connected
+                    return checkExistingConnection(adminUid);
+                })
+                .then((adminUid) => {
+                    // Create connection request
+                    const requestId = `${mechanicUid}_${adminUid}`;
+                    const requestData = {
+                        mechanicId: mechanicUid,
+                        mechanicName: document.getElementById('profileFullName').value || mechanicData?.name || 'Mechanic',
+                        mechanicEmail: auth.currentUser.email,
+                        mechanicPhone: document.getElementById('profilePhone').value || mechanicData?.phone || '',
+                        adminId: adminUid,
+                        adminEmail: adminEmail,
+                        status: 'pending',
+                        requestedAt: Date.now(),
+                        expiresAt: Date.now() + (7 * 24 * 60 * 60 * 1000) // 7 days expiry
+                    };
+                    
+                    return db.ref('connection_requests/' + requestId).set(requestData)
+                        .then(() => {
+                            // Also save to mechanic's own record
+                            return db.ref('mechanics/' + mechanicUid + '/pendingConnection').set({
+                                adminId: adminUid,
+                                adminEmail: adminEmail,
+                                requestedAt: Date.now(),
+                                status: 'pending'
+                            });
+                        })
+                        .then(() => {
+                            // Create notification for admin
+                            return db.ref('notifications/' + adminUid).push({
+                                type: 'connection_request',
+                                title: 'New Mechanic Connection Request',
+                                body: `${requestData.mechanicName} wants to connect with you`,
+                                requestId: requestId,
+                                mechanicId: mechanicUid,
+                                timestamp: Date.now(),
+                                read: false
+                            });
+                        })
+                        .then(() => {
+                            hideLoading();
+                            closeConnectModal();
+                            showToast('success', 'Request Sent', `Connection request sent to ${adminEmail}`);
+                            checkConnectionRequestStatus();
+                        });
+                })
+                .catch(err => {
+                    hideLoading();
+                    console.error('Connection request error:', err);
+                    showToast('error', 'Failed', err.message || 'Could not send connection request');
+                    
+                    // Show error in modal
+                    const statusEl = document.getElementById('connectionRequestStatusModal');
+                    statusEl.className = 'request-status rejected';
+                    statusEl.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${err.message}`;
+                    statusEl.style.display = 'block';
+                });
+        }
+
+        function checkExistingConnection(adminUid) {
+            return db.ref('mechanics/' + mechanicUid + '/connectedAdmin').once('value')
+                .then(snap => {
+                    if (snap.exists()) {
+                        throw new Error('You are already connected to an admin');
+                    }
+                    return db.ref('connection_requests').orderByChild('mechanicId').equalTo(mechanicUid).once('value')
+                        .then(snap => {
+                            let hasPending = false;
+                            snap.forEach(child => {
+                                const req = child.val();
+                                if (req.status === 'pending') {
+                                    hasPending = true;
+                                }
+                            });
+                            if (hasPending) {
+                                throw new Error('You already have a pending connection request');
+                            }
+                            return adminUid;
+                        });
+                });
+        }
+
+        function checkConnectionRequestStatus() {
+            if (!mechanicUid) return;
+            
+            // Check if already connected
+            db.ref('mechanics/' + mechanicUid + '/connectedAdmin').once('value', snap => {
+                if (snap.exists()) {
+                    const adminId = snap.val();
+                    // Get admin details
+                    db.ref('users/' + adminId).once('value', adminSnap => {
+                        const admin = adminSnap.val() || {};
+                        document.getElementById('connectionStatusLabel').innerHTML = 
+                            '<span style="color:#28a745;"><i class="fas fa-check-circle"></i> Connected</span>';
+                        document.getElementById('adminInfo').style.display = 'block';
+                        document.getElementById('connectedAdminLabel').textContent = admin.email || adminId;
+                        
+                        if (mechanicData && mechanicData.connectedAt) {
+                            document.getElementById('connectedSince').textContent = 
+                                'Since: ' + new Date(mechanicData.connectedAt).toLocaleDateString();
+                        }
+                        
+                        document.getElementById('connectToAdminBtn').style.display = 'none';
+                    });
+                    return;
+                }
+                
+                // Check for pending requests
+                db.ref('connection_requests').orderByChild('mechanicId').equalTo(mechanicUid).once('value', snap => {
+                    let pendingFound = false;
+                    let rejectedFound = false;
+                    
+                    snap.forEach(child => {
+                        const req = child.val();
+                        if (req.status === 'pending') {
+                            pendingFound = true;
+                            document.getElementById('connectionStatusLabel').innerHTML = 
+                                '<span style="color:#ffc107;"><i class="fas fa-clock"></i> Request Pending</span>';
+                            document.getElementById('connectToAdminBtn').style.display = 'none';
+                        } else if (req.status === 'rejected') {
+                            rejectedFound = true;
+                        }
+                    });
+                    
+                    if (!pendingFound && !rejectedFound) {
+                        document.getElementById('connectionStatusLabel').innerHTML = 
+                            '<span style="color:#666;"><i class="fas fa-plug"></i> Not connected</span>';
+                        document.getElementById('adminInfo').style.display = 'none';
+                        document.getElementById('connectToAdminBtn').style.display = 'inline-block';
+                    }
+                });
+            });
+        }
+
+        function isValidEmail(email) {
+            const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            return re.test(email);
+        }
+
+        function checkConnectionStatus() {
+            if (!navigator.onLine) {
+                document.getElementById('connectionStatus').className = 'connection-status offline';
+                document.getElementById('connectionStatus').textContent = 'Offline - No Internet';
+            }
+            
+            window.addEventListener('online', () => {
+                document.getElementById('connectionStatus').className = 'connection-status online';
+                document.getElementById('connectionStatus').textContent = 'Online';
+                showToast('success', 'Connected', 'Internet connection restored');
+            });
+            
+            window.addEventListener('offline', () => {
+                document.getElementById('connectionStatus').className = 'connection-status offline';
+                document.getElementById('connectionStatus').textContent = 'Offline - No Internet';
+                showToast('error', 'Offline', 'Internet connection lost');
+            });
+        }
+
+        // ========== MECHANIC PROFILE ==========
+        function loadMechanicProfile() {
+            db.ref('mechanics/' + mechanicUid).on('value', snap => {
+                mechanicData = snap.val() || {};
+                document.getElementById('mechanicName').textContent = mechanicData.name || 'Mechanic';
+                document.getElementById('mechanicAvatar').textContent = (mechanicData.name || 'M').charAt(0).toUpperCase();
+                document.getElementById('availabilityToggle').classList.toggle('active', !!mechanicData.availability);
+            });
+        }
+
+        function toggleAvailability() {
+            const toggle = document.getElementById('availabilityToggle');
+            const newState = !toggle.classList.contains('active');
+            toggle.classList.toggle('active', newState);
+            db.ref('mechanics/' + mechanicUid + '/availability').set(newState);
+            showToast('info', 'Availability Updated', newState ? 'You are now available' : 'You are now unavailable');
+        }
+
+        // ========== JOB MANAGEMENT ==========
+        function loadJobs() {
+            db.ref('active_jobs/' + mechanicUid).on('value', snap => {
+                activeJobs = snap.val() || {};
+                updateKPIs();
+                renderAssignedJobs();
+                renderActiveJobsList();
+                
+                // Handle selected job persistence
+                if (selectedJob && !activeJobs[selectedJob.id]) { 
+                    selectedJob = null; 
+                    document.getElementById('jobDetailsPanel').style.display = 'none';
+                    if (isTrackingActive) {
+                        stopLocationTracking();
+                    }
+                }
+                else if (!selectedJob && lastSelectedJobId && activeJobs[lastSelectedJobId]) { 
+                    const job = { id: lastSelectedJobId, ...activeJobs[lastSelectedJobId] }; 
+                    selectJob(job); 
+                }
+            });
+        }
+
+        function updateKPIs() {
+            const jobs = Object.values(activeJobs);
+            document.getElementById('kpi-assigned').textContent = jobs.filter(j => j.status === 'assigned').length;
+            document.getElementById('kpi-active').textContent = jobs.filter(j => j.status && j.status !== 'assigned' && j.status !== 'completed').length;
+        }
+
+        function renderAssignedJobs() {
+            const jobs = Object.entries(activeJobs)
+                .filter(([_,j]) => j.status === 'assigned')
+                .map(([id,j]) => ({ id, ...j }));
+            
+            ['assignedJobsList', 'assignedJobsFullList'].forEach(listId => {
+                const container = document.getElementById(listId); 
+                if(!container) return;
+                
+                container.innerHTML = '';
+                if(!jobs.length) {
+                    container.innerHTML = '<div style="text-align:center; padding:2rem; color:#666;">No assigned jobs</div>';
+                } else {
+                    jobs.forEach(j => container.appendChild(createJobCard(j)));
+                }
+            });
+        }
+
+        function createJobCard(job) {
+            const card = document.createElement('div'); 
+            card.className = 'job-card';
+            card.innerHTML = `
+                <div class="job-header">
+                    <span class="job-id">${escapeHtml(job.id)}</span>
+                    <span class="status-badge ${job.status}">${job.status.toUpperCase()}</span>
+                </div>
+                <div class="job-details">
+                    <div class="detail-item">
+                        <i class="fas fa-user"></i> <strong>Customer:</strong> ${escapeHtml(job.customerName)}
+                    </div>
+                    <div class="detail-item">
+                        <i class="fas fa-phone"></i> <strong>Phone:</strong> ${escapeHtml(job.customerPhone)}
+                    </div>
+                    <div class="detail-item">
+                        <i class="fas fa-car"></i> <strong>Vehicle:</strong> ${escapeHtml(job.vehicleNumber)}
+                    </div>
+                </div>
+                <div class="action-buttons">
+                    <button class="btn btn-primary" onclick="acceptJob('${job.id}')">
+                        <i class="fas fa-check"></i> Accept Job
+                    </button>
+                </div>
+            `;
+            return card;
+        }
+
+        window.acceptJob = function(jobId) {
+            showLoading('Accepting job...');
+            db.ref('active_jobs/' + mechanicUid + '/' + jobId).update({ 
+                status: 'accepted', 
+                acceptedAt: Date.now() 
+            }).then(() => {
+                hideLoading(); 
+                showToast('success', 'Job Accepted', 'You have accepted the job');
+                showSection('active-jobs');
+            }).catch(err => { 
+                hideLoading(); 
+                showToast('error', 'Failed', err.message); 
+            });
+        };
+
+        function renderActiveJobsList() {
+            const active = Object.entries(activeJobs)
+                .filter(([_,j]) => j.status && j.status !== 'assigned' && j.status !== 'completed')
+                .map(([id,j]) => ({ id, ...j }));
+            
+            document.getElementById('activeJobsCount').textContent = active.length;
+            const list = document.getElementById('activeJobsList'); 
+            list.innerHTML = '';
+            
+            if(!active.length) { 
+                list.innerHTML = '<div style="text-align:center; padding:2rem; color:#666;">No active jobs</div>'; 
+                document.getElementById('jobDetailsPanel').style.display = 'none'; 
+                selectedJob = null; 
+                return; 
+            }
+            
+            active.forEach(j => {
+                const item = document.createElement('div'); 
+                item.className = 'job-list-item' + (selectedJob?.id === j.id ? ' selected' : '');
+                item.innerHTML = `
+                    <div><strong>${escapeHtml(j.customerName)}</strong></div>
+                    <div>${escapeHtml(j.vehicleNumber)}</div>
+                    <div><small>${new Date(j.timestamp).toLocaleString()}</small></div>
+                    <div><span class="status-badge ${j.status}">${j.status.replace(/_/g, ' ')}</span></div>
+                `;
+                item.onclick = () => selectJob(j); 
+                list.appendChild(item);
+            });
+            
+            if(!selectedJob && active.length) selectJob(active[0]);
+        }
+
+        function selectJob(job) {
+            selectedJob = job; 
+            lastSelectedJobId = job.id; 
+            document.getElementById('jobDetailsPanel').style.display = 'block';
+            
+            // Update customer info
+            document.getElementById('customerInfoCard').innerHTML = `
+                <div class="customer-info-item">
+                    <span class="customer-info-label">Name:</span> 
+                    <span>${escapeHtml(job.customerName)}</span>
+                </div>
+                <div class="customer-info-item">
+                    <span class="customer-info-label">Phone:</span> 
+                    <span>${escapeHtml(job.customerPhone)}</span>
+                </div>
+                <div class="customer-info-item">
+                    <span class="customer-info-label">Address:</span> 
+                    <span>${escapeHtml(job.address || 'Not provided')}</span>
+                </div>
+            `;
+            
+            document.getElementById('vehicleInfo').innerHTML = `
+                <div class="vehicle-info-item">
+                    <div class="label">Vehicle</div>
+                    <div class="value">${escapeHtml(job.vehicleNumber)}</div>
+                </div>
+                <div class="vehicle-info-item">
+                    <div class="label">Type</div>
+                    <div class="value">${escapeHtml(job.vehicleType)}</div>
+                </div>
+            `;
+            
+            document.getElementById('problemDescription').innerHTML = `
+                <i class="fas fa-exclamation-triangle" style="color: #ffc107;"></i> 
+                <strong>Problem:</strong> ${escapeHtml(job.problemDescription)}
+            `;
+            
+            renderProgressSteps(job.status); 
+            renderActionButtons(job);
+            
+            document.getElementById('currentJobStatus').textContent = job.status.toUpperCase().replace(/_/g,' '); 
+            document.getElementById('currentJobStatus').className = 'status-badge ' + job.status;
+            
+            // Update tracking button state
+            updateTrackingButton();
+            
+            // Update map
+            updateMapWithJob();
+        }
+
+        function renderProgressSteps(status) {
+            const steps = ['Accepted', 'On The Way', 'Arrived', 'Completed'];
+            const statusMap = { 
+                'accepted': 0, 
+                'on_the_way': 1, 
+                'arrived': 2, 
+                'in_progress': 2, 
+                'completed': 3 
+            };
+            
+            const currentStep = statusMap[status] || 0;
+            
+            let html = '<div class="progress-steps">';
+            
+            steps.forEach((label, index) => {
+                let stepClass = '';
+                if (index < currentStep) stepClass = 'completed';
+                else if (index === currentStep) stepClass = 'active';
+                
+                html += `
+                    <div class="step ${stepClass}">
+                        <div class="step-circle">${index + 1}</div>
+                        <div class="step-label">${label}</div>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            document.getElementById('jobProgress').innerHTML = html;
+        }
+
+        function renderActionButtons(job) {
+            const actions = document.getElementById('jobActions');
+            actions.innerHTML = '';
+
+            // Show cancellation alert banner if cancelled
+            if (job.status === 'cancelled_by_customer') {
+                const banner = document.createElement('div');
+                banner.style.cssText = 'background:#fff3cd;border:2px solid #ffc107;border-radius:12px;padding:1rem 1.2rem;margin-bottom:1rem;text-align:center;';
+                banner.innerHTML = `
+                    <div style="font-size:1.8rem;margin-bottom:0.4rem;">🚫</div>
+                    <div style="font-weight:700;color:#856404;font-size:1rem;margin-bottom:0.3rem;">Job Cancelled by Customer</div>
+                    <div style="color:#856404;font-size:0.85rem;">The customer has cancelled this request. Please return to the shop.</div>
+                `;
+                actions.appendChild(banner);
+                addAction('🏪 Return to Shop', 'secondary', () => {
+                    showToast('info', 'Returning', 'Heading back to shop.');
+                });
+                addAction('✅ Mark as Done', 'success', () => {
+                    if (confirm('Mark this cancelled job as acknowledged and remove from active list?')) {
+                        db.ref('active_jobs/' + mechanicUid + '/' + job.id).remove()
+                            .then(() => showToast('success', 'Removed', 'Job removed from active list.'))
+                            .catch(e => showToast('error', 'Error', e.message));
+                    }
+                });
+                return;
+            }
+
+            if (job.status === 'cancelled_by_admin') {
+                const banner = document.createElement('div');
+                banner.style.cssText = 'background:#f8d7da;border:2px solid #f5c6cb;border-radius:12px;padding:1rem 1.2rem;margin-bottom:1rem;text-align:center;';
+                banner.innerHTML = `
+                    <div style="font-size:1.8rem;margin-bottom:0.4rem;">🚫</div>
+                    <div style="font-weight:700;color:#721c24;font-size:1rem;margin-bottom:0.3rem;">Job Cancelled by Admin</div>
+                    <div style="color:#721c24;font-size:0.85rem;">The admin has cancelled this job. Please return to the shop.</div>
+                `;
+                actions.appendChild(banner);
+                addAction('🏪 Return to Shop', 'secondary', () => {
+                    showToast('info', 'Returning', 'Heading back to shop.');
+                });
+                addAction('✅ Acknowledge', 'success', () => {
+                    if (confirm('Acknowledge and remove this job from active list?')) {
+                        db.ref('active_jobs/' + mechanicUid + '/' + job.id).remove()
+                            .then(() => showToast('success', 'Removed', 'Job removed from active list.'))
+                            .catch(e => showToast('error', 'Error', e.message));
+                    }
+                });
+                return;
+            }
+            
+            // Status-based action buttons
+            if (job.status === 'accepted') {
+                addAction('🚗 Start Journey', 'primary', () => updateJobStatus('on_the_way'));
+            } 
+            else if (job.status === 'on_the_way') {
+                addAction('📍 I\'ve Arrived', 'success', () => updateJobStatus('arrived'));
+            } 
+            else if (job.status === 'arrived' || job.status === 'in_progress') {
+                addAction('💰 Complete Job & Collect Payment', 'success', () => {
+                    openPaymentConfirmationModal(job);
+                });
+            }
+            
+            // Utility buttons
+            addAction('📞 Call Customer', 'info', () => {
+                window.location.href = `tel:${job.customerPhone}`;
+            });
+            
+            if (job.latitude && job.longitude) {
+                addAction('🗺 Navigate', 'secondary', () => {
+                    window.open(`https://www.google.com/maps/dir/?api=1&destination=${job.latitude},${job.longitude}`);
+                });
+            }
+            
+            function addAction(text, type, callback) {
+                let btn = document.createElement('button'); 
+                btn.className = `job-action-btn btn-${type}`; 
+                btn.innerHTML = text;
+                btn.onclick = callback; 
+                actions.appendChild(btn); 
+            }
+        }
+
+        function updateJobStatus(newStatus) {
+            if (!selectedJob) return;
+            
+            showLoading('Updating job status...');
+            
+            const updateData = { 
+                status: newStatus, 
+                updatedAt: Date.now() 
+            };
+            
+            // Add timestamps based on status
+            if (newStatus === 'on_the_way') {
+                updateData.startedAt = Date.now();
+                // Auto-start tracking when journey starts
+                if (!isTrackingActive) {
+                    setTimeout(() => startLocationTracking(selectedJob.id), 500);
+                }
+            }
+            if (newStatus === 'arrived') {
+                updateData.arrivedAt = Date.now();
+            }
+            if (newStatus === 'completed') {
+                updateData.completedAt = Date.now();
+                // Stop tracking when job is completed
+                if (isTrackingActive) {
+                    stopLocationTracking();
+                }
+                
+                // Move to job history
+                const completedJob = {
+                    ...selectedJob,
+                    ...updateData,
+                    completedAt: Date.now()
+                };
+                
+                db.ref('completed_jobs/' + mechanicUid + '/' + selectedJob.id).set(completedJob)
+                    .catch(err => console.warn('Could not save to history:', err));
+            }
+            
+            db.ref('active_jobs/' + mechanicUid + '/' + selectedJob.id).update(updateData)
+                .then(() => {
+                    hideLoading(); 
+                    showToast('success', 'Status Updated', `Job status: ${newStatus.replace(/_/g, ' ')}`);
+                    
+                    selectedJob.status = newStatus; 
+                    selectJob(selectedJob);
+                    
+                    if (newStatus === 'completed') {
+                        setTimeout(() => showSection('dashboard'), 2000);
+                    }
+                })
+                .catch(err => { 
+                    hideLoading(); 
+                    showToast('error', 'Update Failed', err.message); 
+                });
+        }
+
+        // ========== NEW: PAYMENT CONFIRMATION FUNCTIONS ==========
+        function openPaymentConfirmationModal(job) {
+            currentJobForPayment = job;
+            selectedPaymentMethod = null;
+            
+            // Reset UI
+            document.getElementById('paymentOptionCash').classList.remove('selected');
+            document.getElementById('paymentOptionUpi').classList.remove('selected');
+            document.getElementById('cashSelectedIcon').style.display = 'none';
+            document.getElementById('upiSelectedIcon').style.display = 'none';
+            document.getElementById('transactionIdGroup').classList.remove('visible');
+            document.getElementById('paymentAmount').value = '';
+            document.getElementById('transactionId').value = '';
+            
+            // Populate job summary
+            document.getElementById('paymentJobSummary').innerHTML = `
+                <div class="job-summary-item">
+                    <span class="job-summary-label">Job ID:</span>
+                    <span class="job-summary-value">${escapeHtml(job.id)}</span>
+                </div>
+                <div class="job-summary-item">
+                    <span class="job-summary-label">Customer:</span>
+                    <span class="job-summary-value">${escapeHtml(job.customerName)}</span>
+                </div>
+                <div class="job-summary-item">
+                    <span class="job-summary-label">Vehicle:</span>
+                    <span class="job-summary-value">${escapeHtml(job.vehicleNumber)}</span>
+                </div>
+                <div class="job-summary-item">
+                    <span class="job-summary-label">Service:</span>
+                    <span class="job-summary-value">${escapeHtml(job.serviceType || 'Towing')}</span>
+                </div>
+            `;
+            
+            document.getElementById('paymentConfirmationModal').style.display = 'flex';
+        }
+        
+        function closePaymentConfirmationModal() {
+            document.getElementById('paymentConfirmationModal').style.display = 'none';
+            currentJobForPayment = null;
+            selectedPaymentMethod = null;
+        }
+        
+        function selectPaymentMethod(method) {
+            selectedPaymentMethod = method;
+            
+            // Update UI
+            document.getElementById('paymentOptionCash').classList.toggle('selected', method === 'cash');
+            document.getElementById('paymentOptionUpi').classList.toggle('selected', method === 'upi');
+            document.getElementById('cashSelectedIcon').style.display = method === 'cash' ? 'inline-block' : 'none';
+            document.getElementById('upiSelectedIcon').style.display = method === 'upi' ? 'inline-block' : 'none';
+            
+            // Show transaction ID field only for UPI
+            const transactionGroup = document.getElementById('transactionIdGroup');
+            if (method === 'upi') {
+                transactionGroup.classList.add('visible');
+            } else {
+                transactionGroup.classList.remove('visible');
+            }
+        }
+        
+        function confirmPayment() {
+            if (!currentJobForPayment) return;
+            
+            // Validate payment method
+            if (!selectedPaymentMethod) {
+                showToast('warning', 'Payment Method Required', 'Please select a payment method');
+                return;
+            }
+            
+            // Validate amount
+            const amount = parseFloat(document.getElementById('paymentAmount').value);
+            if (isNaN(amount) || amount <= 0) {
+                showToast('warning', 'Invalid Amount', 'Please enter a valid amount');
+                return;
+            }
+            
+            // Validate transaction ID for UPI
+            const transactionId = document.getElementById('transactionId').value.trim();
+            if (selectedPaymentMethod === 'upi' && !transactionId) {
+                showToast('warning', 'Transaction ID Required', 'Please enter the UPI transaction ID or reference');
+                return;
+            }
+            
+            showLoading('Processing payment...');
+            
+            // Generate a unique payment ID
+            const paymentId = 'PAY-' + Date.now() + '-' + Math.random().toString(36).substr(2, 6);
+            
+            // Get shop ID from the job
+            const shopId = currentJobForPayment.shopId || currentJobForPayment.assignedBy || null;
+            
+            // Create payment record — avoid null values as Firebase validation rejects them
+            const paymentData = {
+                paymentId: paymentId,
+                requestId: currentJobForPayment.id,
+                customerId: currentJobForPayment.userId || currentJobForPayment.customerId || mechanicUid,
+                customerName: currentJobForPayment.customerName || 'Customer',
+                customerPhone: currentJobForPayment.customerPhone || '',
+                mechanicId: mechanicUid,
+                mechanicName: mechanicData?.name || document.getElementById('profileFullName').value || 'Mechanic',
+                shopId: shopId || '',
+                amount: amount,
+                paymentMethod: selectedPaymentMethod,
+                method: selectedPaymentMethod === 'cash' ? 'Cash' : 'UPI',
+                status: 'pending',
+                transactionId: transactionId || '',
+                paidAt: Date.now(),
+                confirmedByMechanic: true,
+                confirmedAt: Date.now(),
+                createdAt: Date.now(),
+                jobDetails: {
+                    vehicleNumber: currentJobForPayment.vehicleNumber || '',
+                    vehicleType: currentJobForPayment.vehicleType || '',
+                    serviceType: currentJobForPayment.serviceType || 'Towing',
+                    address: currentJobForPayment.address || '',
+                    latitude: currentJobForPayment.latitude || 0,
+                    longitude: currentJobForPayment.longitude || 0
+                }
+            };
+            
+            // Save to payments node
+            const updates = {};
+            updates['payments/' + paymentId] = paymentData;
+            updates['request_payments/' + currentJobForPayment.id] = paymentId;
+            
+            // Update the job with payment info
+            updates['active_jobs/' + mechanicUid + '/' + currentJobForPayment.id + '/payment'] = {
+                amount: amount,
+                method: selectedPaymentMethod === 'cash' ? 'Cash' : 'UPI',
+                transactionId: transactionId || '',
+                status: 'pending',
+                paidAt: Date.now(),
+                paymentId: paymentId
+            };
+            
+            // Update job status to payment_pending
+            updates['active_jobs/' + mechanicUid + '/' + currentJobForPayment.id + '/status'] = 'payment_pending';
+            updates['active_jobs/' + mechanicUid + '/' + currentJobForPayment.id + '/paymentPendingAt'] = Date.now();
+            
+            // Also update in customer_requests if possible
+            if (currentJobForPayment.requestRef || shopId) {
+                // If we have a reference to the original request
+                updates['customer_requests/' + currentJobForPayment.id + '/payment'] = {
+                    amount: amount,
+                    method: selectedPaymentMethod === 'cash' ? 'Cash' : 'UPI',
+                    transactionId: transactionId || '',
+                    status: 'pending',
+                    paidAt: Date.now(),
+                    paymentId: paymentId
+                };
+                updates['customer_requests/' + currentJobForPayment.id + '/status'] = 'payment_pending';
+            }
+            
+            // Create notification for admin
+            if (shopId) {
+                const notificationId = 'NOTIF-' + Date.now();
+                updates['notifications/' + shopId + '/' + notificationId] = {
+                    type: 'payment_pending',
+                    title: 'Payment Pending Verification',
+                    body: `Payment of ₹${amount} from ${currentJobForPayment.customerName} needs verification`,
+                    paymentId: paymentId,
+                    requestId: currentJobForPayment.id,
+                    mechanicId: mechanicUid,
+                    mechanicName: mechanicData?.name || 'Mechanic',
+                    amount: amount,
+                    timestamp: Date.now(),
+                    read: false
+                };
+            }
+            
+            db.ref().update(updates)
+                .then(() => {
+                    hideLoading();
+                    closePaymentConfirmationModal();
+                    showToast('success', 'Payment Recorded', `Payment of ₹${amount} has been recorded. Waiting for admin verification.`);
+                    
+                    // Refresh job data
+                    loadJobs();
+                    loadEarnings();
+                    loadPendingPayments();
+                })
+                .catch(err => {
+                    hideLoading();
+                    console.error('Payment save error:', err);
+                    showToast('error', 'Failed', 'Could not save payment: ' + err.message);
+                });
+        }
+
+        // ========== LOCATION TRACKING ==========
+        function toggleTracking() {
+            if (!selectedJob) {
+                showToast('warning', 'No Job Selected', 'Please select a job first');
+                return;
+            }
+            
+            if (isTrackingActive) {
+                stopLocationTracking();
+            } else {
+                startLocationTracking(selectedJob.id);
+            }
+        }
+
+        function startLocationTracking(jobId) {
+            if (!mechanicUid) {
+                showToast('error', 'Error', 'Mechanic ID not found');
+                return;
+            }
+            
+            if (!navigator.geolocation) {
+                showToast('error', 'Location Error', 'Geolocation is not supported by your browser');
+                return;
+            }
+            
+            // Stop any existing tracking first
+            if (isTrackingActive) {
+                stopLocationTracking();
+            }
+            
+            currentTrackingJobId = jobId;
+            isTrackingActive = true;
+            
+            showToast('info', 'Location Tracking', 'Starting real-time location tracking...');
+            
+            // Update UI
+            updateTrackingButton();
+            document.getElementById('trackingStatus').textContent = 'Active';
+            document.getElementById('activeTrackingStatus').className = 'tracking-status-badge active';
+            document.getElementById('activeTrackingStatus').innerHTML = '<span class="pulse-dot"></span> Tracking Active';
+            
+            // Clear any existing watch
+            if (locationWatchId) {
+                navigator.geolocation.clearWatch(locationWatchId);
+            }
+            
+            // Start watching position with high accuracy
+            locationWatchId = navigator.geolocation.watchPosition(
+                (position) => {
+                    // Success callback
+                    const { latitude, longitude, accuracy } = position.coords;
+                    const timestamp = Date.now();
+                    
+                    // Update last known location
+                    lastMechanicLocation = { latitude, longitude, accuracy, timestamp };
+                    
+                    // Save to Firebase - mechanic_locations node
+                    const locationData = {
+                        latitude,
+                        longitude,
+                        accuracy,
+                        timestamp,
+                        mechanicId: mechanicUid,
+                        jobId: currentTrackingJobId,
+                        status: selectedJob ? selectedJob.status : 'unknown',
+                        online: true
+                    };
+                    
+                    // Update current location
+                    db.ref('mechanic_locations/' + mechanicUid).set(locationData);
+                    
+                    // Also store in history (limited to prevent excessive data)
+                    if (timestamp % 10 === 0) { // Save every 10th update to history
+                        db.ref('mechanic_location_history/' + mechanicUid + '/' + timestamp).set({
+                            latitude,
+                            longitude,
+                            accuracy,
+                            timestamp,
+                            jobId: currentTrackingJobId
+                        }).catch(err => console.warn('History save error:', err));
+                    }
+                    
+                    // Update map if job is selected
+                    if (selectedJob && selectedJob.id === jobId) {
+                        updateRouteWithLocation(latitude, longitude);
+                    }
+                    
+                    // Update last update time
+                    document.getElementById('lastLocationUpdate').textContent = new Date(timestamp).toLocaleTimeString();
+                    
+                },
+                (error) => {
+                    console.error('Geolocation error:', error);
+                    let errorMsg = 'Unknown location error';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMsg = 'Location permission denied. Please enable location access.';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMsg = 'Location information unavailable';
+                            break;
+                        case error.TIMEOUT:
+                            errorMsg = 'Location request timeout';
+                            break;
+                    }
+                    showToast('error', 'Location Error', errorMsg);
+                },
+                {
+                    enableHighAccuracy: true,
+                    maximumAge: 0,
+                    timeout: 10000
+                }
+            );
+            
+            // Set up ping interval
+            if (locationUpdateInterval) clearInterval(locationUpdateInterval);
+            locationUpdateInterval = setInterval(() => {
+                if (isTrackingActive && lastMechanicLocation) {
+                    db.ref('mechanic_locations/' + mechanicUid + '/lastPing').set(Date.now());
+                }
+            }, 30000);
+        }
+
+        function stopLocationTracking() {
+            if (locationWatchId) {
+                navigator.geolocation.clearWatch(locationWatchId);
+                locationWatchId = null;
+            }
+            
+            if (locationUpdateInterval) {
+                clearInterval(locationUpdateInterval);
+                locationUpdateInterval = null;
+            }
+            
+            isTrackingActive = false;
+            currentTrackingJobId = null;
+            
+            // Mark as offline in Firebase
+            if (mechanicUid) {
+                db.ref('mechanic_locations/' + mechanicUid).update({
+                    online: false,
+                    lastSeen: Date.now()
+                }).catch(err => console.warn('Could not update online status:', err));
+            }
+            
+            // Update UI
+            updateTrackingButton();
+            document.getElementById('trackingStatus').textContent = 'Inactive';
+            document.getElementById('activeTrackingStatus').className = 'tracking-status-badge inactive';
+            document.getElementById('activeTrackingStatus').innerHTML = '<span class="pulse-dot" style="display:none;"></span> Tracking Inactive';
+            
+            showToast('info', 'Tracking Stopped', 'Location tracking has been stopped');
+        }
+
+        function updateTrackingButton() {
+            const btn = document.getElementById('toggleTrackingBtn');
+            if (!btn) return;
+            
+            if (isTrackingActive) {
+                btn.innerHTML = '<i class="fas fa-stop"></i> Stop';
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-danger');
+            } else {
+                btn.innerHTML = '<i class="fas fa-play"></i> Start';
+                btn.classList.remove('btn-danger');
+                btn.classList.add('btn-primary');
+            }
+        }
+
+        // ========== MAP FUNCTIONS ==========
+        function initMap() {
+            if (document.getElementById('activeJobMap') && !activeJobMap) {
+                activeJobMap = L.map('activeJobMap', { 
+                    center: [20.5937, 78.9629], 
+                    zoom: 5,
+                    fadeAnimation: true,
+                    zoomAnimation: true
+                });
+                
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(activeJobMap);
+            }
+        }
+
+        function updateMapWithJob() {
+            if (!activeJobMap || !selectedJob || !selectedJob.latitude || !selectedJob.longitude) return;
+            
+            // Customer marker — person icon
+            const custIcon = L.divIcon({ 
+                html: '<div style="background:#e74c3c;width:40px;height:40px;border-radius:50%;border:3px solid white;box-shadow:0 3px 10px rgba(231,76,60,0.5);display:flex;align-items:center;justify-content:center;"><i class="fas fa-user" style="color:white;font-size:18px;"></i></div>', 
+                iconSize: [40, 40], 
+                iconAnchor: [20, 20] 
+            });
+            
+            if (!customerMarker) {
+                customerMarker = L.marker([selectedJob.latitude, selectedJob.longitude], { icon: custIcon })
+                    .addTo(activeJobMap)
+                    .bindPopup('<b>Customer Location</b>');
+            } else {
+                customerMarker.setLatLng([selectedJob.latitude, selectedJob.longitude]);
+            }
+            
+            // If we have mechanic location, show route
+            if (lastMechanicLocation) {
+                updateRouteWithLocation(lastMechanicLocation.latitude, lastMechanicLocation.longitude);
+            } else {
+                activeJobMap.setView([selectedJob.latitude, selectedJob.longitude], 13, { animate: true });
+            }
+            
+            setTimeout(() => activeJobMap.invalidateSize({ animate: true }), 100);
+        }
+
+        function updateRouteWithLocation(mechLat, mechLng) {
+            if (!activeJobMap || !selectedJob) return;
+            
+            // Remove existing routing control
+            if (routingControl) { 
+                try { activeJobMap.removeControl(routingControl); } catch(e) {} 
+                routingControl = null; 
+            }
+
+            // Update mechanic marker with car icon
+            const mechIcon = L.divIcon({
+                html: '<div style="background:#0066ff;width:42px;height:42px;border-radius:50%;border:3px solid white;box-shadow:0 3px 10px rgba(0,102,255,0.5);display:flex;align-items:center;justify-content:center;"><i class="fas fa-car" style="color:white;font-size:18px;"></i></div>',
+                iconSize: [42, 42], iconAnchor: [21, 21]
+            });
+            if (mechanicMarker) {
+                mechanicMarker.setLatLng([mechLat, mechLng]);
+            } else {
+                mechanicMarker = L.marker([mechLat, mechLng], { icon: mechIcon })
+                    .addTo(activeJobMap)
+                    .bindPopup('<b>&#x1F697; You (Mechanic)</b>');
+            }
+            
+            // Create new route
+            routingControl = L.Routing.control({ 
+                waypoints: [
+                    L.latLng(mechLat, mechLng), 
+                    L.latLng(selectedJob.latitude, selectedJob.longitude)
+                ], 
+                routeWhileDragging: false, 
+                showAlternatives: false, 
+                lineOptions: { styles: [{ color: '#ff9800', weight: 5, opacity: 0.8 }] }, 
+                show: false, 
+                addWaypoints: false,
+                createMarker: () => null
+            }).addTo(activeJobMap);
+            
+            routingControl.on('routesfound', e => { 
+                const route = e.routes[0]; 
+                const distance = (route.summary.totalDistance / 1000).toFixed(1);
+                const time = Math.round(route.summary.totalTime / 60);
+                document.getElementById('distanceToCustomer').textContent = distance + ' km'; 
+                document.getElementById('etaToCustomer').textContent = time + ' min'; 
+                const bounds = L.latLngBounds([[mechLat, mechLng], [selectedJob.latitude, selectedJob.longitude]]);
+                activeJobMap.flyToBounds(bounds, { padding: [40, 40], maxZoom: 14, duration: 1 });
+            });
+            
+            routingControl.on('routingerror', () => {
+                document.getElementById('distanceToCustomer').textContent = 'Route unavailable';
+                document.getElementById('etaToCustomer').textContent = 'N/A';
+            });
+        }
+
+        // ========== REVIEWS ==========
+        function loadMyReviews() {
+            if(!mechanicUid) return;
+            
+            db.ref('reviews/mechanics/' + mechanicUid).on('value', snap => {
+                let reviews = []; 
+                snap.forEach(child => reviews.push({ id: child.key, ...child.val() }));
+                reviews.sort((a,b) => (b.timestamp||0) - (a.timestamp||0));
+                
+                const list = document.getElementById('mechReviewsList');
+                const avgEl = document.getElementById('mechAvgRating');
+                const totalEl = document.getElementById('mechTotalReviews');
+                
+                if(!reviews.length) { 
+                    list.innerHTML = '<div style="text-align:center;padding:3rem; color:#666;">No reviews yet.</div>'; 
+                    avgEl.textContent = '-'; 
+                    totalEl.textContent = 'No reviews'; 
+                    return; 
+                }
+                
+                const validRatings = reviews.filter(r => r.mechanicRating > 0).map(r => r.mechanicRating);
+                const avgRating = validRatings.length ? 
+                    (validRatings.reduce((sum, r) => sum + r, 0) / validRatings.length).toFixed(1) : '-';
+                
+                avgEl.textContent = avgRating + ' ★';
+                totalEl.textContent = reviews.length + ' review(s)';
+                
+                list.innerHTML = '';
+                reviews.forEach(r => {
+                    const stars = '★'.repeat(r.mechanicRating || 0) + '☆'.repeat(5 - (r.mechanicRating || 0));
+                    const date = r.timestamp ? new Date(r.timestamp).toLocaleDateString() : '';
+                    
+                    list.innerHTML += `
+                        <div class="review-card">
+                            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+                                <div>
+                                    <div class="review-stars" style="color:#ffc107;">${escapeHtml(stars)}</div>
+                                    <strong>${escapeHtml(r.customerName || 'Customer')}</strong>
+                                </div>
+                                <div class="review-meta" style="color:#999; font-size:0.8rem;">${escapeHtml(date)}</div>
+                            </div>
+                            ${r.comment ? `<div class="review-comment" style="margin-top:0.5rem; color:#666; font-style:italic;">"${escapeHtml(r.comment)}"</div>` : ''}
+                        </div>
+                    `;
+                });
+            });
+        }
+
+        // ========== JOB HISTORY ==========
+        function loadJobHistory() {
+            if(!mechanicUid) return;
+
+            const tbody = document.getElementById('jobHistoryBody');
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:1rem; color:#888;"><i class="fas fa-spinner fa-spin"></i> Loading...</td></tr>';
+
+            // Fetch from BOTH completed_jobs and active_jobs (completed/cancelled statuses)
+            Promise.all([
+                db.ref('completed_jobs/' + mechanicUid).once('value'),
+                db.ref('active_jobs/' + mechanicUid).once('value')
+            ]).then(([completedSnap, activeSnap]) => {
+                const jobsMap = {};
+
+                // From completed_jobs node
+                completedSnap.forEach(child => {
+                    jobsMap[child.key] = { id: child.key, _source: 'completed', ...child.val() };
+                });
+
+                // From active_jobs — pick completed/cancelled ones not already in map
+                activeSnap.forEach(child => {
+                    const job = child.val();
+                    if (!jobsMap[child.key] && (
+                        job.status === 'completed' ||
+                        job.status === 'payment_pending' ||
+                        job.status === 'cancelled_by_customer' ||
+                        job.status === 'cancelled_by_admin'
+                    )) {
+                        jobsMap[child.key] = { id: child.key, _source: 'active', ...job };
+                    }
+                });
+
+                const jobs = Object.values(jobsMap);
+                jobs.sort((a,b) => (b.completedAt || b.createdAt || 0) - (a.completedAt || a.createdAt || 0));
+
+                // Update stats
+                updateJobHistoryStats(jobs);
+
+                if(!jobs.length) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:2rem; color:#666;"><i class="fas fa-inbox" style="font-size:2rem;margin-bottom:0.5rem;display:block;opacity:0.4;"></i>No job history yet.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = jobs.map(j => {
+                    const amount = j.payment?.amount || j.amount || 0;
+                    const rating = j.rating || j.review?.rating || null;
+                    const date = j.completedAt ? new Date(j.completedAt).toLocaleDateString('en-IN') :
+                                 j.createdAt ? new Date(j.createdAt).toLocaleDateString('en-IN') : '-';
+
+                    let statusHtml;
+                    if (j.status === 'completed') {
+                        statusHtml = `<span style="background:#d4edda;color:#155724;padding:3px 10px;border-radius:20px;font-size:0.75rem;font-weight:600;">✓ Completed</span>`;
+                    } else if (j.status === 'cancelled_by_customer') {
+                        statusHtml = `<span style="background:#fff3cd;color:#856404;padding:3px 10px;border-radius:20px;font-size:0.75rem;font-weight:600;">🚫 Cancelled by Customer</span>`;
+                    } else if (j.status === 'cancelled_by_admin') {
+                        statusHtml = `<span style="background:#f8d7da;color:#721c24;padding:3px 10px;border-radius:20px;font-size:0.75rem;font-weight:600;">🚫 Cancelled by Admin</span>`;
+                    } else if (j.status === 'payment_pending') {
+                        const payStatus = j.payment?.status || 'pending';
+                        if (payStatus === 'failed') {
+                            statusHtml = `<span style="background:#f8d7da;color:#721c24;padding:3px 10px;border-radius:20px;font-size:0.75rem;font-weight:600;">❌ Payment Rejected</span>`;
+                        } else {
+                            statusHtml = `<span style="background:#cce5ff;color:#004085;padding:3px 10px;border-radius:20px;font-size:0.75rem;font-weight:600;">⏳ Payment Pending</span>`;
+                        }
+                    } else {
+                        statusHtml = `<span style="background:#e2e3e5;color:#383d41;padding:3px 10px;border-radius:20px;font-size:0.75rem;">${j.status || '-'}</span>`;
+                    }
+
+                    return `
+                        <tr>
+                            <td style="font-size:0.8rem;color:#0066ff;font-weight:600;">${escapeHtml(j.id)}</td>
+                            <td>${date}</td>
+                            <td>${escapeHtml(j.customerName || '-')}</td>
+                            <td>${escapeHtml(j.vehicleNumber || '-')}</td>
+                            <td style="font-weight:600;">₹${amount.toLocaleString('en-IN')}</td>
+                            <td>${rating ? '<span style="color:#ffc107;">' + '★'.repeat(rating) + '</span>' : '<span style="color:#ccc;">-</span>'}</td>
+                            <td>${statusHtml}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+            }).catch(err => {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:red; padding:1rem;">Error loading history. Please try again.</td></tr>';
+                console.error('Job history error:', err);
+            });
+        }
+
+        function updateJobHistoryStats(jobs) {
+            const now = new Date();
+
+            // Today: midnight 00:00:00 of current date
+            const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+
+            // This week: Monday 00:00:00
+            const dayOfWeek = now.getDay(); // 0=Sun,1=Mon,...,6=Sat
+            const daysFromMonday = (dayOfWeek === 0) ? 6 : dayOfWeek - 1;
+            const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysFromMonday, 0, 0, 0, 0);
+
+            // This month: 1st of current month 00:00:00
+            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+
+            // Best timestamp for a job — use the most specific available field
+            const jobTime = j => j.completedAt || j.cancelledAt || j.updatedAt || j.createdAt || 0;
+
+            const completed = jobs.filter(j => j.status === 'completed');
+            const cancelled = jobs.filter(j =>
+                j.status === 'cancelled_by_customer' || j.status === 'cancelled_by_admin'
+            );
+
+            // Counts strictly within each calendar period
+            const todayCompleted   = completed.filter(j => jobTime(j) >= todayStart.getTime());
+            const weeklyCompleted  = completed.filter(j => jobTime(j) >= weekStart.getTime());
+            const monthlyCompleted = completed.filter(j => jobTime(j) >= monthStart.getTime());
+
+            const todayCancelled   = cancelled.filter(j => jobTime(j) >= todayStart.getTime());
+            const weeklyCancelled  = cancelled.filter(j => jobTime(j) >= weekStart.getTime());
+            const monthlyCancelled = cancelled.filter(j => jobTime(j) >= monthStart.getTime());
+
+            const el = id => document.getElementById(id);
+            if (el('histStatToday'))     el('histStatToday').textContent     = todayCompleted.length;
+            if (el('histStatWeekly'))    el('histStatWeekly').textContent    = weeklyCompleted.length;
+            if (el('histStatMonthly'))   el('histStatMonthly').textContent   = monthlyCompleted.length;
+            if (el('histStatTotal'))     el('histStatTotal').textContent     = completed.length;
+            if (el('histStatCancelled')) el('histStatCancelled').textContent = cancelled.length;
+
+            // Sub-labels showing exact date range
+            const fmt = d => d.toLocaleDateString('en-IN', { day:'numeric', month:'short' });
+            if (el('histLabelToday'))   el('histLabelToday').textContent   = fmt(now);
+            if (el('histLabelWeekly'))  el('histLabelWeekly').textContent  = fmt(weekStart) + ' – ' + fmt(now);
+            if (el('histLabelMonthly')) el('histLabelMonthly').textContent = now.toLocaleDateString('en-IN', { month:'long', year:'numeric' });
+            if (el('histCancelledSub')) el('histCancelledSub').textContent =
+                'Today: ' + todayCancelled.length + ' | Week: ' + weeklyCancelled.length + ' | Month: ' + monthlyCancelled.length;
+        }
+
+        // ========== EARNINGS WITH PAYMENT VERIFICATION ==========
+        function loadEarnings() {
+            if(!mechanicUid) return;
+            
+            // Listen to payments for this mechanic's jobs
+            db.ref('payments').orderByChild('mechanicId').equalTo(mechanicUid).on('value', snap => {
+                let totalEarnings = 0;
+                let pendingPayout = 0;
+                let receivedEarnings = 0;
+                let transactions = [];
+                
+                snap.forEach(child => {
+                    const payment = child.val();
+                    payment.id = child.key;
+                    
+                    if (payment.status === 'completed') {
+                        totalEarnings += payment.amount || 0;
+                        receivedEarnings += payment.amount || 0;
+                        transactions.push(payment);
+                    } else if (payment.status === 'pending') {
+                        pendingPayout += payment.amount || 0;
+                        transactions.push(payment);
+                    } else if (payment.status === 'failed') {
+                        // Also show rejected payments in table
+                        transactions.push(payment);
+                    }
+                });
+                
+                document.getElementById('totalEarnings').textContent = '₹' + totalEarnings.toLocaleString('en-IN');
+                document.getElementById('pendingPayout').textContent = '₹' + pendingPayout.toLocaleString('en-IN');
+                document.getElementById('receivedEarnings').textContent = '₹' + receivedEarnings.toLocaleString('en-IN');
+                
+                renderEarningsTable(transactions);
+            });
+            
+            // Also check active jobs for payment status
+            db.ref('active_jobs/' + mechanicUid).on('value', snap => {
+                const jobs = snap.val() || {};
+                let pendingCount = 0;
+                
+                Object.values(jobs).forEach(job => {
+                    if (job.payment && job.payment.status === 'pending') {
+                        pendingCount++;
+                    }
+                });
+                
+                document.getElementById('pendingPaymentsKPI').textContent = pendingCount;
+            });
+        }
+        
+        function renderEarningsTable(transactions) {
+            const tbody = document.getElementById('earningsBody');
+            
+            if (!transactions.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:2rem; color:#888;">No transactions found</td></tr>';
+                return;
+            }
+            
+            transactions.sort((a, b) => (b.paidAt || 0) - (a.paidAt || 0));
+            
+            tbody.innerHTML = transactions.map(t => {
+                const date = t.paidAt ? new Date(t.paidAt).toLocaleDateString('en-IN') : 'N/A';
+                let statusHtml;
+                if (t.status === 'completed') {
+                    statusHtml = `<span class="payment-badge completed" style="background:#d4edda;color:#155724;padding:3px 10px;border-radius:20px;font-size:0.75rem;">✓ Verified</span>`;
+                } else if (t.status === 'pending') {
+                    statusHtml = `<span class="payment-badge pending" style="background:#fff3cd;color:#856404;padding:3px 10px;border-radius:20px;font-size:0.75rem;">⏳ Pending</span>`;
+                } else if (t.status === 'failed') {
+                    const reason = t.rejectionReason || t.verificationNotes || 'Rejected by admin';
+                    statusHtml = `<span class="payment-badge failed" style="background:#f8d7da;color:#721c24;padding:3px 10px;border-radius:20px;font-size:0.75rem;" title="${escapeHtml(reason)}">❌ Rejected</span>
+                        <div style="font-size:0.7rem;color:#dc3545;margin-top:2px;" title="${escapeHtml(reason)}">${escapeHtml(reason.length > 30 ? reason.substring(0,30)+'...' : reason)}</div>`;
+                } else {
+                    statusHtml = `<span class="payment-badge" style="background:#e2e3e5;color:#383d41;padding:3px 10px;border-radius:20px;font-size:0.75rem;">${t.status}</span>`;
+                }
+                
+                return `
+                    <tr>
+                        <td>${date}</td>
+                        <td style="font-size:0.8rem;">${escapeHtml(t.requestId || t.id || '-')}</td>
+                        <td>${escapeHtml(t.jobDetails?.serviceType || 'Towing')}</td>
+                        <td style="font-weight:600;">₹${(t.amount || 0).toLocaleString('en-IN')}</td>
+                        <td><span class="payment-badge">${escapeHtml(t.method || t.paymentMethod || 'N/A')}</span></td>
+                        <td>${statusHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+        
+        // ===== PENDING PAYMENTS FUNCTIONS =====
+        function loadPendingPayments() {
+            if (!mechanicUid) return;
+            
+            if (paymentsListener) {
+                db.ref('payments').off();
+            }
+            
+            let rejectedPayments = [];
+
+            // Listen to all payments for this mechanic
+            paymentsListener = db.ref('payments').orderByChild('mechanicId').equalTo(mechanicUid).on('value', snap => {
+                pendingPayments = [];
+                rejectedPayments = [];
+                
+                snap.forEach(child => {
+                    const payment = child.val();
+                    payment.id = child.key;
+                    
+                    if (payment.status === 'pending') {
+                        pendingPayments.push(payment);
+                    } else if (payment.status === 'failed') {
+                        rejectedPayments.push(payment);
+                    }
+                });
+                
+                renderPendingPayments(rejectedPayments);
+                document.getElementById('pendingPaymentsCount').textContent = pendingPayments.length + rejectedPayments.length;
+            });
+        }
+        
+        function renderPendingPayments(rejectedPayments = []) {
+            const container = document.getElementById('pendingPaymentsList');
+            container.innerHTML = '';
+            
+            // Show rejected payments first if any
+            if (rejectedPayments.length > 0) {
+                const rejHeader = document.createElement('div');
+                rejHeader.style.cssText = 'background:#f8d7da;border:1px solid #f5c6cb;border-radius:12px;padding:1rem 1.2rem;margin-bottom:1rem;';
+                rejHeader.innerHTML = `<div style="font-weight:700;color:#721c24;margin-bottom:0.8rem;display:flex;align-items:center;gap:0.5rem;"><i class="fas fa-times-circle"></i> Rejected Payments (${rejectedPayments.length})</div>`;
+                
+                rejectedPayments.forEach(payment => {
+                    const reason = payment.rejectionReason || payment.verificationNotes || 'Rejected by admin';
+                    const date = payment.paidAt ? new Date(payment.paidAt).toLocaleDateString('en-IN') : 'Unknown';
+                    const item = document.createElement('div');
+                    item.style.cssText = 'background:white;border-radius:8px;padding:0.8rem;margin-bottom:0.5rem;border-left:4px solid #dc3545;';
+                    item.innerHTML = `
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+                            <div>
+                                <div style="font-weight:600;color:#721c24;font-size:0.85rem;">${escapeHtml(payment.requestId || payment.id)}</div>
+                                <div style="font-size:0.8rem;color:#666;">${escapeHtml(payment.customerName || 'Unknown')} • ${date}</div>
+                                <div style="font-size:0.78rem;color:#dc3545;margin-top:3px;"><i class="fas fa-info-circle"></i> ${escapeHtml(reason)}</div>
+                            </div>
+                            <div style="font-weight:700;color:#721c24;font-size:1rem;">₹${(payment.amount||0).toLocaleString('en-IN')}</div>
+                        </div>
+                    `;
+                    rejHeader.appendChild(item);
+                });
+                container.appendChild(rejHeader);
+            }
+
+            if (!pendingPayments.length) {
+                const emptyDiv = document.createElement('div');
+                emptyDiv.style.cssText = 'text-align:center;padding:2rem;background:white;border-radius:12px;color:#666;';
+                emptyDiv.innerHTML = `<i class="fas fa-check-circle" style="font-size:2rem;color:#28a745;margin-bottom:1rem;display:block;"></i><p>No pending payments awaiting verification</p>`;
+                container.appendChild(emptyDiv);
+                return;
+            }
+            
+            pendingPayments.forEach(payment => {
+                const card = document.createElement('div');
+                card.className = 'pending-payment-card';
+                card.onclick = () => showPaymentVerificationModal(payment);
+                
+                const date = payment.paidAt ? new Date(payment.paidAt).toLocaleString() : 'Unknown';
+                
+                card.innerHTML = `
+                    <div class="pending-payment-header">
+                        <span style="font-weight: bold; color: #0066ff;">${escapeHtml(payment.requestId)}</span>
+                        <span class="pending-payment-method">${escapeHtml(payment.method || payment.paymentMethod || 'N/A')}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <div><strong>Customer:</strong> ${escapeHtml(payment.customerName || 'Unknown')}</div>
+                            <div><small>${date}</small></div>
+                        </div>
+                        <div class="pending-payment-amount">₹${payment.amount}</div>
+                    </div>
+                    <div style="margin-top: 0.5rem; color: #666; font-size: 0.85rem;">
+                        <i class="fas fa-hashtag"></i> Transaction: ${escapeHtml(payment.transactionId || 'N/A')}
+                    </div>
+                    <div style="margin-top: 0.8rem; display: flex; gap: 0.5rem;">
+                        <button class="btn btn-success" style="flex: 1;" onclick="event.stopPropagation(); showPaymentVerificationModal(${JSON.stringify(payment).replace(/"/g, '&quot;')})">
+                            <i class="fas fa-check"></i> Verify
+                        </button>
+                    </div>
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+        
+        function showPaymentVerificationModal(payment) {
+            currentPaymentForVerification = payment;
+            
+            document.getElementById('verificationJobSummary').innerHTML = `
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                    <span><strong>Request ID:</strong></span>
+                    <span>${escapeHtml(payment.requestId)}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                    <span><strong>Customer:</strong></span>
+                    <span>${escapeHtml(payment.customerName || 'Unknown')}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                    <span><strong>Vehicle:</strong></span>
+                    <span>${escapeHtml(payment.jobDetails?.vehicleNumber || payment.vehicleNumber || 'N/A')}</span>
+                </div>
+            `;
+            
+            document.getElementById('paymentDetailsForVerification').innerHTML = `
+                <h3 style="color: #0066ff; margin-bottom: 1rem;"><i class="fas fa-receipt"></i> Payment Details</h3>
+                <div class="payment-detail-row">
+                    <span class="payment-detail-label">Amount:</span>
+                    <span class="payment-detail-value">₹${payment.amount}</span>
+                </div>
+                <div class="payment-detail-row">
+                    <span class="payment-detail-label">Method:</span>
+                    <span class="payment-detail-value">${escapeHtml(payment.method || payment.paymentMethod || 'N/A')}</span>
+                </div>
+                <div class="payment-detail-row">
+                    <span class="payment-detail-label">Transaction ID:</span>
+                    <span class="payment-detail-value">${escapeHtml(payment.transactionId || 'N/A')}</span>
+                </div>
+                <div class="payment-detail-row">
+                    <span class="payment-detail-label">Paid At:</span>
+                    <span class="payment-detail-value">${payment.paidAt ? new Date(payment.paidAt).toLocaleString() : 'N/A'}</span>
+                </div>
+            `;
+            
+            document.getElementById('paymentVerificationModal').style.display = 'flex';
+        }
+        
+        function closePaymentVerificationModal() {
+            document.getElementById('paymentVerificationModal').style.display = 'none';
+            currentPaymentForVerification = null;
+            document.getElementById('verificationNotes').value = '';
+        }
+        
+        function verifyPayment() {
+            if (!currentPaymentForVerification) return;
+            
+            const notes = document.getElementById('verificationNotes').value.trim();
+            
+            showLoading('Verifying payment...');
+            
+            const paymentId = currentPaymentForVerification.id;
+            const requestId = currentPaymentForVerification.requestId;
+            
+            const updates = {};
+            
+            // Update payment status
+            updates['payments/' + paymentId + '/status'] = 'completed';
+            updates['payments/' + paymentId + '/verifiedBy'] = mechanicUid;
+            updates['payments/' + paymentId + '/verifiedAt'] = Date.now();
+            updates['payments/' + paymentId + '/verifiedByName'] = mechanicData?.name || 'Mechanic';
+            updates['payments/' + paymentId + '/verificationNotes'] = notes;
+            
+            // Update customer request
+            updates['customer_requests/' + requestId + '/payment/status'] = 'completed';
+            updates['customer_requests/' + requestId + '/payment/verifiedBy'] = mechanicUid;
+            updates['customer_requests/' + requestId + '/payment/verifiedAt'] = Date.now();
+            updates['customer_requests/' + requestId + '/status'] = 'completed';
+            
+            // If this was from active jobs, mark job as fully completed
+            updates['active_jobs/' + mechanicUid + '/' + requestId + '/payment/status'] = 'completed';
+            updates['active_jobs/' + mechanicUid + '/' + requestId + '/payment/verifiedAt'] = Date.now();
+            updates['active_jobs/' + mechanicUid + '/' + requestId + '/status'] = 'completed';
+            
+            // Add to earnings
+            const earningsId = 'EARN-' + Date.now();
+            updates['earnings/' + mechanicUid + '/' + earningsId] = {
+                amount: currentPaymentForVerification.amount,
+                requestId: requestId,
+                paymentId: paymentId,
+                timestamp: Date.now(),
+                type: 'job_payment',
+                status: 'credited'
+            };
+            
+            db.ref().update(updates)
+                .then(() => {
+                    hideLoading();
+                    closePaymentVerificationModal();
+                    showToast('success', 'Payment Verified', 'Payment has been verified and job completed');
+                    
+                    // Refresh data
+                    loadEarnings();
+                    loadPendingPayments();
+                    loadJobHistory();
+                })
+                .catch(err => {
+                    hideLoading();
+                    console.error('Verification error:', err);
+                    showToast('error', 'Failed', 'Could not verify payment: ' + err.message);
+                });
+        }
+        
+        function rejectPayment() {
+            if (!currentPaymentForVerification) return;
+            
+            const notes = document.getElementById('verificationNotes').value.trim();
+            if (!notes) {
+                showToast('warning', 'Notes Required', 'Please provide a reason for rejection');
+                return;
+            }
+            
+            if (!confirm('Are you sure you want to reject this payment?')) return;
+            
+            showLoading('Rejecting payment...');
+            
+            const paymentId = currentPaymentForVerification.id;
+            const requestId = currentPaymentForVerification.requestId;
+            
+            const updates = {};
+            
+            updates['payments/' + paymentId + '/status'] = 'failed';
+            updates['payments/' + paymentId + '/verifiedBy'] = mechanicUid;
+            updates['payments/' + paymentId + '/verifiedAt'] = Date.now();
+            updates['payments/' + paymentId + '/verifiedByName'] = mechanicData?.name || 'Mechanic';
+            updates['payments/' + paymentId + '/verificationNotes'] = notes;
+            updates['payments/' + paymentId + '/rejectionReason'] = notes;
+            
+            updates['customer_requests/' + requestId + '/payment/status'] = 'failed';
+            updates['customer_requests/' + requestId + '/payment/rejectionReason'] = notes;
+            
+            db.ref().update(updates)
+                .then(() => {
+                    hideLoading();
+                    closePaymentVerificationModal();
+                    showToast('warning', 'Payment Rejected', 'Payment has been rejected: ' + notes);
+                    
+                    // Refresh data
+                    loadEarnings();
+                    loadPendingPayments();
+                })
+                .catch(err => {
+                    hideLoading();
+                    console.error('Rejection error:', err);
+                    showToast('error', 'Failed', 'Could not reject payment: ' + err.message);
+                });
+        }
+        
+        function showEarningsTab(tab) {
+            const historyTab = document.getElementById('earningsHistoryTab');
+            const pendingTab = document.getElementById('pendingPaymentsTab');
+            const tabs = document.querySelectorAll('.tab-btn');
+            
+            if (tab === 'history') {
+                historyTab.classList.add('active');
+                pendingTab.classList.remove('active');
+                tabs[0].classList.add('active');
+                tabs[1].classList.remove('active');
+            } else {
+                historyTab.classList.remove('active');
+                pendingTab.classList.add('active');
+                tabs[0].classList.remove('active');
+                tabs[1].classList.add('active');
+                renderPendingPayments();
+            }
+        }
+
+        // ========== PROFILE ==========
+        function loadProfileData() {
+            if(!mechanicUid) return;
+            
+            db.ref('mechanics/' + mechanicUid).once('value', snap => {
+                const data = snap.val() || {};
+                document.getElementById('profileFullName').value = data.name || '';
+                document.getElementById('profilePhone').value = data.phone || '';
+                document.getElementById('profileEmail').value = data.email || '';
+                document.getElementById('profileExperience').value = data.experience || '';
+                
+                if(data.specialization) {
+                    const specializations = Array.isArray(data.specialization) ? data.specialization : [data.specialization];
+                    document.querySelectorAll('#mechServicesChips input[type="checkbox"]').forEach(cb => {
+                        cb.checked = specializations.includes(cb.value);
+                    });
+                }
+                
+                document.getElementById('profileVehicleType').value = data.vehicleType || 'Car/Van';
+                document.getElementById('profileVehicleNumber').value = data.vehicleNumber || '';
+                document.getElementById('profileLocation').value = data.location || '';
+                
+                // Check connection status
+                if (data.connectedAdmin) {
+                    document.getElementById('connectionStatusLabel').innerHTML = 
+                        '<span style="color:#28a745;"><i class="fas fa-check-circle"></i> Connected</span>';
+                    document.getElementById('adminInfo').style.display = 'block';
+                    
+                    // Get admin email
+                    db.ref('users/' + data.connectedAdmin + '/email').once('value', emailSnap => {
+                        document.getElementById('connectedAdminLabel').textContent = emailSnap.val() || data.connectedAdmin;
+                    });
+                    
+                    if (data.connectedAt) {
+                        document.getElementById('connectedSince').textContent = 
+                            'Since: ' + new Date(data.connectedAt).toLocaleDateString();
+                    }
+                    
+                    document.getElementById('connectToAdminBtn').style.display = 'none';
+                } else {
+                    document.getElementById('connectionStatusLabel').innerHTML = 
+                        '<span style="color:#666;"><i class="fas fa-plug"></i> Not connected</span>';
+                    document.getElementById('adminInfo').style.display = 'none';
+                    document.getElementById('connectToAdminBtn').style.display = 'inline-block';
+                    
+                    // Check for pending requests
+                    checkConnectionRequestStatus();
+                }
+            }).catch(err => {
+                console.error('Error loading profile:', err);
+            });
+        }
+
+        function saveProfile() {
+            const profile = {
+                name: document.getElementById('profileFullName').value,
+                phone: document.getElementById('profilePhone').value,
+                email: document.getElementById('profileEmail').value,
+                experience: document.getElementById('profileExperience').value,
+                specialization: Array.from(document.querySelectorAll('#mechServicesChips input[type="checkbox"]:checked')).map(cb => cb.value),
+                vehicleType: document.getElementById('profileVehicleType').value,
+                vehicleNumber: document.getElementById('profileVehicleNumber').value,
+                location: document.getElementById('profileLocation').value,
+                updatedAt: Date.now()
+            };
+            
+            showLoading('Saving profile...');
+            
+            db.ref('mechanics/' + mechanicUid).update(profile)
+                .then(() => {
+                    hideLoading(); 
+                    showToast('success', 'Profile Saved', 'Your information has been updated.');
+                    loadMechanicProfile();
+                })
+                .catch(err => { 
+                    hideLoading(); 
+                    showToast('error', 'Save Failed', err.message); 
+                });
+        }
+
+        // ========== UTILITY FUNCTIONS ==========
+        function showSection(id) {
+            document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            
+            document.querySelectorAll('.sidebar-menu a').forEach(a => a.classList.remove('active'));
+            document.querySelectorAll('.sidebar-menu a').forEach(a => { 
+                if(a.getAttribute('onclick')?.includes(id)) a.classList.add('active'); 
+            });
+            
+            // Refresh data when section is shown
+            if (id === 'earnings') {
+                loadEarnings();
+                loadPendingPayments();
+            }
+            if (id === 'job-history') {
+                loadJobHistory();
+            }
+            if (id === 'salary') {
+                loadMechanicSalary();
+            }
+            
+            // Refresh map if needed
+            setTimeout(() => { 
+                if(id === 'active-jobs' && activeJobMap) {
+                    activeJobMap.invalidateSize({ animate: true });
+                }
+            }, 200);
+        }
+
+        function showToast(type, title, message) {
+            const toastEl = document.getElementById('toast');
+            const toastTitle = document.getElementById('toastTitle');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastIcon = toastEl.querySelector('i');
+            
+            toastEl.className = 'toast';
+            toastEl.classList.add(type);
+            
+            const icons = {
+                success: 'fa-check-circle',
+                error: 'fa-exclamation-circle',
+                info: 'fa-info-circle',
+                warning: 'fa-exclamation-triangle'
+            };
+            
+            toastIcon.className = 'fas ' + (icons[type] || 'fa-info-circle');
+            toastTitle.textContent = title;
+            toastMessage.textContent = message;
+            
+            toastEl.classList.add('show');
+            
+            setTimeout(() => {
+                toastEl.classList.remove('show');
+            }, 4000);
+        }
+
+        function showLoading(message = 'Loading...') {
+            loadingText.textContent = message;
+            loadingOverlay.classList.add('active');
+        }
+
+        function hideLoading() {
+            loadingOverlay.classList.remove('active');
+        }
+
+        function escapeHtml(text) { 
+            if(!text) return ''; 
+            const div = document.createElement('div'); 
+            div.textContent = text; 
+            return div.innerHTML; 
+        }
+
+        function logout() { 
+            if (isTrackingActive) {
+                stopLocationTracking();
+            }
+            
+            showLoading('Logging out...');
+            auth.signOut().then(() => {
+                window.location.href = 'login.html';
+            }).catch(err => {
+                hideLoading();
+                showToast('error', 'Logout Failed', err.message);
+            });
+        }
+
+        // Clean up on page unload
+        window.addEventListener('beforeunload', function() {
+            if (isTrackingActive) {
+                stopLocationTracking();
+            }
+            
+            if (paymentsListener) {
+                db.ref('payments').off();
+            }
+        });
+
+        // Expose functions globally
+        // ========== MECHANIC SALARY ==========
+        function loadMechanicSalary() {
+            if (!mechanicUid) return;
+            const tbody = document.getElementById('salaryHistoryBody');
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:#888;"><i class="fas fa-spinner fa-spin"></i> Loading...</td></tr>';
+
+            db.ref('salaries/' + mechanicUid).orderByChild('paidAt').on('value', snap => {
+                const records = [];
+                snap.forEach(child => records.push({ id: child.key, ...child.val() }));
+                records.sort((a,b) => (b.paidAt || 0) - (a.paidAt || 0));
+
+                // Stats
+                const now = Date.now();
+                const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0,0,0,0);
+                const total = records.reduce((s,r) => s + (r.amount || 0), 0);
+                const monthlyTotal = records.filter(r => (r.paidAt||0) >= monthStart.getTime()).reduce((s,r) => s+(r.amount||0), 0);
+                const lastPaid = records.length ? records[0].amount : null;
+
+                document.getElementById('salaryTotalReceived').textContent = '₹' + total.toLocaleString('en-IN');
+                document.getElementById('salaryThisMonth').textContent = '₹' + monthlyTotal.toLocaleString('en-IN');
+                document.getElementById('salaryLastPaid').textContent = lastPaid != null ? '₹' + lastPaid.toLocaleString('en-IN') : '-';
+                document.getElementById('salaryTotalCount').textContent = records.length;
+
+                if (!records.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:#888;"><i class="fas fa-inbox" style="font-size:2rem;display:block;margin-bottom:0.5rem;opacity:0.4;"></i>No salary records yet.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = records.map(r => {
+                    const date = r.paidAt ? new Date(r.paidAt).toLocaleDateString('en-IN', {day:'2-digit',month:'short',year:'numeric'}) : '-';
+                    const time = r.paidAt ? new Date(r.paidAt).toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit'}) : '';
+                    return `
+                        <tr>
+                            <td>
+                                <div style="font-weight:600;">${date}</div>
+                                <div style="font-size:0.75rem;color:#888;">${time}</div>
+                            </td>
+                            <td style="font-weight:700;color:#28a745;font-size:1.05rem;">₹${(r.amount||0).toLocaleString('en-IN')}</td>
+                            <td style="font-size:0.85rem;">${escapeHtml(r.period || '-')}</td>
+                            <td><span style="background:#e8f0ff;color:#0066ff;padding:2px 10px;border-radius:20px;font-size:0.78rem;font-weight:600;">${escapeHtml(r.method || 'Cash')}</span></td>
+                            <td style="font-size:0.85rem;color:#555;">${escapeHtml(r.note || '-')}</td>
+                            <td style="font-size:0.85rem;color:#888;">${escapeHtml(r.paidByName || 'Admin')}</td>
+                        </tr>
+                    `;
+                }).join('');
+            });
+        }
+
+        window.showSection = showSection;
+        window.logout = logout;
+        window.toggleTracking = toggleTracking;
+        window.updateJobStatus = updateJobStatus;
+        window.acceptJob = acceptJob;
+        window.openConnectModal = openConnectModal;
+        window.closeConnectModal = closeConnectModal;
+        window.sendConnectionRequest = sendConnectionRequest;
+        window.showEarningsTab = showEarningsTab;
+        window.showPaymentVerificationModal = showPaymentVerificationModal;
+        window.closePaymentVerificationModal = closePaymentVerificationModal;
+        window.verifyPayment = verifyPayment;
+        window.rejectPayment = rejectPayment;
+        window.openPaymentConfirmationModal = openPaymentConfirmationModal;
+        window.closePaymentConfirmationModal = closePaymentConfirmationModal;
+        window.selectPaymentMethod = selectPaymentMethod;
+        window.confirmPayment = confirmPayment;
+    </script>
+</body>
+</html>
